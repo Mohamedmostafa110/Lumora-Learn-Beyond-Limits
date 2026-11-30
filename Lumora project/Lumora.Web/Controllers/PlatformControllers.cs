@@ -128,35 +128,61 @@ namespace Lumora.Controllers
         }
     }
 
+
     [Authorize(Roles = PlatformRoles.Student)]
     public class StudentController : Controller
     {
         private readonly IDashboardService _dashboard;
+        private readonly IStudentPortalService _studentPortal;
         private readonly IUnitOfWork _unitOfWork;
 
-        public StudentController(IDashboardService dashboard, IUnitOfWork unitOfWork)
+        public StudentController(
+            IDashboardService dashboard,
+            IStudentPortalService studentPortal,
+            IUnitOfWork unitOfWork)
         {
             _dashboard = dashboard;
+            _studentPortal = studentPortal;
             _unitOfWork = unitOfWork;
+        }
+
+        private async Task<Lumora.Models.Student?> GetCurrentStudentAsync()
+        {
+            var userId = User.GetUserId();
+
+            if (string.IsNullOrEmpty(userId))
+                return null;
+
+            return await _unitOfWork.Students
+                .FirstOrDefaultAsync(s => s.UserId == userId);
         }
 
         [HttpGet]
         public async Task<IActionResult> Dashboard()
         {
-            var userId = User.GetUserId();
-            var student = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+            var student = await GetCurrentStudentAsync();
 
             if (student == null)
-            {
                 return Forbid();
-            }
 
             var model = await _dashboard.GetStudentDashboardAsync(student.StudentId);
             return View(model);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> MyCourses()
+        {
+            var student = await GetCurrentStudentAsync();
+
+            if (student == null)
+                return Forbid();
+
+            var courses = await _studentPortal.GetMyCoursesAsync(student.StudentId);
+
+            return View(courses);
+        }
     }
+
 
     [Authorize(Roles = PlatformRoles.Instructor)]
     public class InstructorController : Controller

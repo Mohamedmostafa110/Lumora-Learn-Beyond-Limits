@@ -9,6 +9,7 @@ using Lumora.Repositories.Interfaces;
 using Lumora.Services.Implementations;
 using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
+using Lumora.Services.Services.Implementations;
 using Lumora.Services.Strategies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +79,7 @@ builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<ICertificateVerificationService, CertificateVerificationService>();
 builder.Services.AddScoped<IAdminApprovalService, AdminApprovalService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IStudentPortalService, StudentPortalService>();
 
 // 7. Infrastructure Tier: Cloud & External Services
 builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();

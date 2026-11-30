@@ -1,0 +1,59 @@
+﻿@model IReadOnlyList<Lumora.DTOs.Student.StudentCourseDto>
+
+@{
+    ViewData["Title"] = "My Courses";
+}
+
+<div class="container py-5">
+    <h2 class="mb-4">My Courses</h2>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="alert alert-info">
+            You haven't enrolled in any courses yet.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var course in Model)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">@course.Title</h5>
+
+                            <p class="text-muted">
+                                Difficulty: @course.Difficulty
+                            </p>
+
+                            <p>
+                                Status: @course.Status
+                            </p>
+
+                            <p>
+                                @course.CompletedLessons /
+                                @course.TotalLessons lessons completed
+                            </p>
+
+                            <div class="progress mb-3">
+                                <div class="progress-bar"
+                                     role="progressbar"
+                                     style="width: @course.ProgressPercentage%"
+                                     aria-valuenow="@course.ProgressPercentage"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                    @course.ProgressPercentage%
+                                </div>
+                            </div>
+
+                            <small class="text-muted">
+                                Enrolled: @course.EnrolledAt.ToShortDateString()
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
