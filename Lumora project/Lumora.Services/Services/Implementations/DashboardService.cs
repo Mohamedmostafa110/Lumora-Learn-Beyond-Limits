@@ -17,43 +17,33 @@ namespace Lumora.Services.Implementations
 
         public async Task<DashboardDto> GetDashboardAsync()
         {
-            // ── كل الـ queries بتتعمل بالـ parallel في نفس الوقت ────────────
-            var studentsCountTask     = _unitOfWork.Students.CountAsync();
-            var instructorsCountTask  = _unitOfWork.Instructors.CountAsync();
-            var enrollmentsCountTask  = _unitOfWork.Enrollments.CountAsync();
-            var certificatesCountTask = _unitOfWork.Certificates.CountAsync();
-            var pendingCountTask      = _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.PendingApproval);
-            var publishedCountTask    = _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.Published);
+            // Sequential awaits are required because a single scoped AppDbContext is not thread-safe.
+            var totalStudents         = await _unitOfWork.Students.CountAsync();
+            var totalInstructors      = await _unitOfWork.Instructors.CountAsync();
+            var totalEnrollments      = await _unitOfWork.Enrollments.CountAsync();
+            var certificatesIssued    = await _unitOfWork.Certificates.CountAsync();
+            var pendingApprovalCount  = await _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.PendingApproval);
+            var totalPublishedCourses = await _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.Published);
 
-            var recentOrdersTask      = _unitOfWork.Orders.GetRecentOrdersAsync(take: 10);
-            var topCoursesTask        = _unitOfWork.Courses.GetTopCoursesByEnrollmentAsync(take: 5);
-            var recentEnrollmentsTask = _unitOfWork.Enrollments.GetRecentEnrollmentsAsync(take: 10);
-            var monthlyRevenueTask    = _unitOfWork.Orders.GetMonthlyRevenueAsync(months: 6);
-            var totalRevenueTask      = _unitOfWork.Orders.GetTotalRevenueAsync();
-
-            // انتظر كلهم مع بعض (بدل ما نستنى كل واحد لوحده)
-            await Task.WhenAll(
-                studentsCountTask, instructorsCountTask,
-                enrollmentsCountTask, certificatesCountTask,
-                pendingCountTask, publishedCountTask,
-                recentOrdersTask, topCoursesTask,
-                recentEnrollmentsTask, monthlyRevenueTask,
-                totalRevenueTask
-            );
+            var recentOrders          = await _unitOfWork.Orders.GetRecentOrdersAsync(take: 10);
+            var topCourses            = await _unitOfWork.Courses.GetTopCoursesByEnrollmentAsync(take: 5);
+            var recentEnrollments     = await _unitOfWork.Enrollments.GetRecentEnrollmentsAsync(take: 10);
+            var monthlyRevenue        = await _unitOfWork.Orders.GetMonthlyRevenueAsync(months: 6);
+            var totalRevenue          = await _unitOfWork.Orders.GetTotalRevenueAsync();
 
             return new DashboardDto
             {
-                TotalStudents         = studentsCountTask.Result,
-                TotalInstructors      = instructorsCountTask.Result,
-                TotalEnrollments      = enrollmentsCountTask.Result,
-                CertificatesIssued    = certificatesCountTask.Result,
-                PendingApprovalCount  = pendingCountTask.Result,
-                TotalPublishedCourses = publishedCountTask.Result,
-                TotalRevenue          = totalRevenueTask.Result,
-                RecentOrders          = recentOrdersTask.Result,
-                TopCourses            = topCoursesTask.Result,
-                RecentEnrollments     = recentEnrollmentsTask.Result,
-                MonthlyRevenue        = monthlyRevenueTask.Result,
+                TotalStudents         = totalStudents,
+                TotalInstructors      = totalInstructors,
+                TotalEnrollments      = totalEnrollments,
+                CertificatesIssued    = certificatesIssued,
+                PendingApprovalCount  = pendingApprovalCount,
+                TotalPublishedCourses = totalPublishedCourses,
+                TotalRevenue          = totalRevenue,
+                RecentOrders          = recentOrders,
+                TopCourses            = topCourses,
+                RecentEnrollments     = recentEnrollments,
+                MonthlyRevenue        = monthlyRevenue,
             };
         }
         public async Task<StudentDashboardDto> GetStudentDashboardAsync(string studentId)

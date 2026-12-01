@@ -88,10 +88,6 @@ namespace Lumora.Repositories.Implementations
         {
             return await _dbSet.AsNoTracking()
                 .Where(c => c.Status == CourseStatus.Published)
-                .Include(c => c.Instructor)
-                .Include(c => c.Enrollments)
-                .Include(c => c.Reviews)
-                .Include(c => c.OrderItems)
                 .OrderByDescending(c => c.Enrollments.Count)
                 .Take(take)
                 .Select(c => new TopCourseDto
