@@ -136,15 +136,15 @@ namespace Lumora.Data
             course1.Sections = new List<Section> { c1s1, c1s2, c1s3 };
 
             var q1 = MakeQuiz(course1, c1s2, "Module 2 Assessment: EF Core", 80m,
-                ("What is the recommended pattern to coordinate multiple repositories in a single transaction?", QuestionType.SingleChoice, "Unit of Work ensures all repositories share the same DbContext transaction.", 1),
-                ("Which EF Core method maps an enum property to a string column?", QuestionType.SingleChoice, "HasConversion<string>() stores enum names instead of integers.", 2),
-                ("AsNoTracking() improves read query performance when entities are not updated.", QuestionType.TrueFalse, "Change tracking is skipped for read-only queries.", 3),
-                ("List two benefits of separating read and write models.", QuestionType.ShortAnswer, "Independent scaling and tailored query projections.", 4));
+                ("What is the recommended pattern to coordinate multiple repositories in a single transaction?", QuestionType.SingleChoice, "Unit of Work ensures all repositories share the same DbContext transaction.", 1, null, new[] { ("Unit of Work", true), ("Singleton", false), ("Factory Method", false), ("Observer", false) }),
+                ("Which EF Core method maps an enum property to a string column?", QuestionType.SingleChoice, "HasConversion<string>() stores enum names instead of integers.", 2, null, new[] { ("HasConversion<string>()", true), ("ToTable()", false), ("HasMaxLength()", false), ("IsRequired()", false) }),
+                ("AsNoTracking() improves read query performance when entities are not updated.", QuestionType.TrueFalse, "Change tracking is skipped for read-only queries.", 3, null, new[] { ("True", true), ("False", false) }),
+                ("List two benefits of separating read and write models.", QuestionType.ShortAnswer, "Independent scaling and tailored query projections.", 4, "Independent scaling and tailored query projections", Array.Empty<(string, bool)>()));
             var q2 = MakeQuiz(course1, c1s3, "Module 3 Assessment: Docker", 75m,
-                ("Which file defines multi-container Docker applications?", QuestionType.SingleChoice, "docker-compose.yml orchestrates multiple services.", 1),
-                ("Multi-stage builds reduce final container image size.", QuestionType.TrueFalse, "Build SDK layers are discarded from the runtime image.", 2),
-                ("Select valid Docker networking drivers.", QuestionType.MultipleChoice, "bridge, host, and overlay are built-in Docker network drivers.", 3),
-                ("Why should you run containers as a non-root user?", QuestionType.ShortAnswer, "Minimizes privilege escalation risk in production.", 4));
+                ("Which file defines multi-container Docker applications?", QuestionType.SingleChoice, "docker-compose.yml orchestrates multiple services.", 1, null, new[] { ("docker-compose.yml", true), ("Dockerfile", false), ("package.json", false), (".dockerignore", false) }),
+                ("Multi-stage builds reduce final container image size.", QuestionType.TrueFalse, "Build SDK layers are discarded from the runtime image.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Select valid Docker networking drivers.", QuestionType.MultipleChoice, "bridge, host, and overlay are built-in Docker network drivers.", 3, null, new[] { ("bridge", true), ("host", true), ("overlay", true), ("tunnel-x", false) }),
+                ("Why should you run containers as a non-root user?", QuestionType.ShortAnswer, "Minimizes privilege escalation risk in production.", 4, "Minimizes privilege escalation risk in production", Array.Empty<(string, bool)>()));
             course1.Quizzes = new List<Quiz> { q1, q2 };
 
             // --- COURSE 2: Python & ML (Published, Intermediate, 900 EGP) ---
@@ -180,10 +180,10 @@ namespace Lumora.Data
             course2.Sections = new List<Section> { c2s1, c2s2, c2s3 };
 
             var q3 = MakeQuiz(course2, c2s3, "Supervised Learning Quiz", 70m,
-                ("Which metric is best suited for imbalanced binary classification?", QuestionType.SingleChoice, "F1-score or PR-AUC handles class imbalance better than raw accuracy.", 1),
-                ("Random Forest reduces overfitting compared to a single Decision Tree.", QuestionType.TrueFalse, "Bagging across multiple trees reduces variance.", 2),
-                ("Select techniques used to prevent overfitting.", QuestionType.MultipleChoice, "Cross-validation, regularization, and early stopping help prevent overfitting.", 3),
-                ("Explain the bias-variance tradeoff in one sentence.", QuestionType.ShortAnswer, "Balancing underfitting (high bias) against overfitting (high variance).", 4));
+                ("Which metric is best suited for imbalanced binary classification?", QuestionType.SingleChoice, "F1-score or PR-AUC handles class imbalance better than raw accuracy.", 1, null, new[] { ("F1-score", true), ("Raw Accuracy", false), ("Mean Squared Error", false), ("R-Squared", false) }),
+                ("Random Forest reduces overfitting compared to a single Decision Tree.", QuestionType.TrueFalse, "Bagging across multiple trees reduces variance.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Select techniques used to prevent overfitting.", QuestionType.MultipleChoice, "Cross-validation, regularization, and early stopping help prevent overfitting.", 3, null, new[] { ("Cross-validation", true), ("Regularization", true), ("Early stopping", true), ("Removing training data", false) }),
+                ("Explain the bias-variance tradeoff in one sentence.", QuestionType.ShortAnswer, "Balancing underfitting (high bias) against overfitting (high variance).", 4, "Balancing underfitting against overfitting", Array.Empty<(string, bool)>()));
             course2.Quizzes = new List<Quiz> { q3 };
 
             // --- COURSE 3: React & Next.js (PendingApproval, Intermediate, 850 EGP - 50 discount) ---
@@ -239,9 +239,9 @@ namespace Lumora.Data
             course4.Sections = new List<Section> { c4s1, c4s2, c4s3 };
 
             var q4 = MakeQuiz(course4, c4s2, "Git Branching Checkpoint", 70m,
-                ("Which command creates and switches to a new branch in one step?", QuestionType.SingleChoice, "git checkout -b <name> or git switch -c <name> creates and switches.", 1),
-                ("git rebase rewrites commit history.", QuestionType.TrueFalse, "Rebasing replays commits onto a new base commit.", 2),
-                ("What is the difference between git fetch and git pull?", QuestionType.ShortAnswer, "fetch downloads changes without merging; pull fetches and merges/rebases.", 3));
+                ("Which command creates and switches to a new branch in one step?", QuestionType.SingleChoice, "git checkout -b <name> or git switch -c <name> creates and switches.", 1, null, new[] { ("git switch -c", true), ("git branch -d", false), ("git merge", false), ("git status", false) }),
+                ("git rebase rewrites commit history.", QuestionType.TrueFalse, "Rebasing replays commits onto a new base commit.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("What is the difference between git fetch and git pull?", QuestionType.ShortAnswer, "fetch downloads changes without merging; pull fetches and merges/rebases.", 3, "fetch downloads without merging; pull fetches and merges", Array.Empty<(string, bool)>()));
             course4.Quizzes = new List<Quiz> { q4 };
 
             // --- COURSE 5: Flutter & Dart (Published, Intermediate, 750 EGP - 100 discount) ---
@@ -276,10 +276,10 @@ namespace Lumora.Data
             course5.Sections = new List<Section> { c5s1, c5s2, c5s3 };
 
             var q5 = MakeQuiz(course5, c5s2, "Flutter Widgets Quiz", 75m,
-                ("Which widget is immutable once built?", QuestionType.SingleChoice, "StatelessWidget cannot mutate internal state after build.", 1),
-                ("Keys help Flutter preserve widget state when reordering lists.", QuestionType.TrueFalse, "Keys identify widgets across rebuilds in the element tree.", 2),
-                ("Select valid layout widgets in Flutter.", QuestionType.MultipleChoice, "Row, Column, and Stack are core layout widgets.", 3),
-                ("When would you choose Cubit over full BLoC?", QuestionType.ShortAnswer, "When simple method-driven state transitions suffice without explicit event classes.", 4));
+                ("Which widget is immutable once built?", QuestionType.SingleChoice, "StatelessWidget cannot mutate internal state after build.", 1, null, new[] { ("StatelessWidget", true), ("StatefulWidget", false), ("InheritedNotifier", false), ("StreamBuilder", false) }),
+                ("Keys help Flutter preserve widget state when reordering lists.", QuestionType.TrueFalse, "Keys identify widgets across rebuilds in the element tree.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Select valid layout widgets in Flutter.", QuestionType.MultipleChoice, "Row, Column, and Stack are core layout widgets.", 3, null, new[] { ("Row", true), ("Column", true), ("Stack", true), ("HttpClient", false) }),
+                ("When would you choose Cubit over full BLoC?", QuestionType.ShortAnswer, "When simple method-driven state transitions suffice without explicit event classes.", 4, "Simpler state transitions without explicit event classes", Array.Empty<(string, bool)>()));
             course5.Quizzes = new List<Quiz> { q5 };
 
             // --- COURSE 6: UI/UX Design with Figma (Published, Beginner, 600 EGP) ---
@@ -314,9 +314,9 @@ namespace Lumora.Data
             course6.Sections = new List<Section> { c6s1, c6s2, c6s3 };
 
             var q6 = MakeQuiz(course6, c6s2, "Visual Design & Accessibility", 70m,
-                ("What is the minimum WCAG AA contrast ratio for normal body text?", QuestionType.SingleChoice, "WCAG AA requires at least 4.5:1 contrast for normal text.", 1),
-                ("Auto Layout in Figma adapts frames dynamically when content changes.", QuestionType.TrueFalse, "Auto Layout behaves like CSS Flexbox for responsive components.", 2),
-                ("Name two benefits of using design tokens.", QuestionType.ShortAnswer, "Consistent theming and easier developer handoff.", 3));
+                ("What is the minimum WCAG AA contrast ratio for normal body text?", QuestionType.SingleChoice, "WCAG AA requires at least 4.5:1 contrast for normal text.", 1, null, new[] { ("4.5:1", true), ("2.0:1", false), ("3.0:1", false), ("1.5:1", false) }),
+                ("Auto Layout in Figma adapts frames dynamically when content changes.", QuestionType.TrueFalse, "Auto Layout behaves like CSS Flexbox for responsive components.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Name two benefits of using design tokens.", QuestionType.ShortAnswer, "Consistent theming and easier developer handoff.", 3, "Consistency and faster developer handoff", Array.Empty<(string, bool)>()));
             course6.Quizzes = new List<Quiz> { q6 };
 
             // --- COURSE 7: Kubernetes & Cloud Native DevOps (Published, Advanced, 1500 EGP - 300 discount) ---
@@ -351,10 +351,10 @@ namespace Lumora.Data
             course7.Sections = new List<Section> { c7s1, c7s2, c7s3 };
 
             var q7 = MakeQuiz(course7, c7s1, "Kubernetes Core Quiz", 80m,
-                ("Which Kubernetes object ensures a specified number of pod replicas are running?", QuestionType.SingleChoice, "ReplicaSet (typically managed by a Deployment) maintains desired pod count.", 1),
-                ("A ClusterIP Service exposes a workload directly to the external internet.", QuestionType.TrueFalse, "ClusterIP is internal-only; LoadBalancer or Ingress exposes externally.", 2),
-                ("Select valid Kubernetes probe types.", QuestionType.MultipleChoice, "livenessProbe, readinessProbe, and startupProbe are supported.", 3),
-                ("What is the difference between a Deployment and a StatefulSet?", QuestionType.ShortAnswer, "StatefulSets provide stable network identities and persistent storage per pod.", 4));
+                ("Which Kubernetes object ensures a specified number of pod replicas are running?", QuestionType.SingleChoice, "ReplicaSet (typically managed by a Deployment) maintains desired pod count.", 1, null, new[] { ("ReplicaSet", true), ("ConfigMap", false), ("Secret", false), ("Ingress", false) }),
+                ("A ClusterIP Service exposes a workload directly to the external internet.", QuestionType.TrueFalse, "ClusterIP is internal-only; LoadBalancer or Ingress exposes externally.", 2, null, new[] { ("True", false), ("False", true) }),
+                ("Select valid Kubernetes probe types.", QuestionType.MultipleChoice, "livenessProbe, readinessProbe, and startupProbe are supported.", 3, null, new[] { ("livenessProbe", true), ("readinessProbe", true), ("startupProbe", true), ("networkProbe", false) }),
+                ("What is the difference between a Deployment and a StatefulSet?", QuestionType.ShortAnswer, "StatefulSets provide stable network identities and persistent storage per pod.", 4, "Stable network identity and persistent storage per pod", Array.Empty<(string, bool)>()));
             course7.Quizzes = new List<Quiz> { q7 };
 
             // --- COURSE 8: SQL Server Performance Tuning (Published, Intermediate, 800 EGP) ---
@@ -389,9 +389,9 @@ namespace Lumora.Data
             course8.Sections = new List<Section> { c8s1, c8s2, c8s3 };
 
             var q8 = MakeQuiz(course8, c8s2, "SQL Indexing Assessment", 75m,
-                ("How many clustered indexes can a single SQL Server table have?", QuestionType.SingleChoice, "Only one clustered index per table, as it defines physical row order.", 1),
-                ("Included columns in a non-clustered index can eliminate key lookups.", QuestionType.TrueFalse, "Covering indexes satisfy the entire query from the index leaf level.", 2),
-                ("Why can over-indexing hurt write performance?", QuestionType.ShortAnswer, "Every INSERT, UPDATE, or DELETE must also maintain all affected indexes.", 3));
+                ("How many clustered indexes can a single SQL Server table have?", QuestionType.SingleChoice, "Only one clustered index per table, as it defines physical row order.", 1, null, new[] { ("1", true), ("2", false), ("16", false), ("Unlimited", false) }),
+                ("Included columns in a non-clustered index can eliminate key lookups.", QuestionType.TrueFalse, "Covering indexes satisfy the entire query from the index leaf level.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Why can over-indexing hurt write performance?", QuestionType.ShortAnswer, "Every INSERT, UPDATE, or DELETE must also maintain all affected indexes.", 3, "Write operations must update all indexes", Array.Empty<(string, bool)>()));
             course8.Quizzes = new List<Quiz> { q8 };
 
             // --- COURSE 9: Cybersecurity & Ethical Hacking 101 (Published, Beginner, 500 EGP - 50 discount) ---
@@ -427,9 +427,9 @@ namespace Lumora.Data
             course9.Sections = new List<Section> { c9s1, c9s2, c9s3 };
 
             var q9 = MakeQuiz(course9, c9s2, "OWASP Top 10 Quiz", 70m,
-                ("What is the primary defense against SQL Injection?", QuestionType.SingleChoice, "Parameterized queries / prepared statements separate code from data.", 1),
-                ("HttpOnly cookies cannot be read via document.cookie in JavaScript.", QuestionType.TrueFalse, "HttpOnly mitigates session theft via XSS.", 2),
-                ("Select valid defenses against CSRF.", QuestionType.MultipleChoice, "Anti-forgery tokens and SameSite cookie attributes protect against CSRF.", 3));
+                ("What is the primary defense against SQL Injection?", QuestionType.SingleChoice, "Parameterized queries / prepared statements separate code from data.", 1, null, new[] { ("Parameterized queries", true), ("HTML encoding", false), ("Base64 encoding", false), ("Disabling HTTPS", false) }),
+                ("HttpOnly cookies cannot be read via document.cookie in JavaScript.", QuestionType.TrueFalse, "HttpOnly mitigates session theft via XSS.", 2, null, new[] { ("True", true), ("False", false) }),
+                ("Select valid defenses against CSRF.", QuestionType.MultipleChoice, "Anti-forgery tokens and SameSite cookie attributes protect against CSRF.", 3, null, new[] { ("Anti-forgery tokens", true), ("SameSite cookie attribute", true), ("Disabling CORS", false), ("Plaintext passwords", false) }));
             course9.Quizzes = new List<Quiz> { q9 };
 
             // --- COURSE 10: Deep Learning with PyTorch (PendingApproval, Advanced, 1100 EGP) ---
@@ -959,17 +959,31 @@ namespace Lumora.Data
             return section;
         }
 
-        private static Quiz MakeQuiz(Course course, Section section, string title, decimal passingScore, params (string Prompt, QuestionType Type, string Explanation, int Order)[] questions)
+        private static Quiz MakeQuiz(Course course, Section section, string title, decimal passingScore, params (string Prompt, QuestionType Type, string Explanation, int Order, string? CorrectAnswer, (string Text, bool IsCorrect)[] Options)[] questions)
         {
             var quiz = new Quiz { Title = title, PassingScore = passingScore, Course = course, Section = section };
             quiz.Questions = questions
-                .Select(q => new Question
+                .Select(q =>
                 {
-                    Prompt      = q.Prompt,
-                    Type        = q.Type,
-                    Explanation = q.Explanation,
-                    SortOrder   = q.Order,
-                    Quiz        = quiz
+                    var question = new Question
+                    {
+                        Prompt        = q.Prompt,
+                        Type          = q.Type,
+                        CorrectAnswer = q.CorrectAnswer,
+                        Explanation   = q.Explanation,
+                        SortOrder     = q.Order,
+                        Quiz          = quiz
+                    };
+                    question.Options = q.Options
+                        .Select((opt, idx) => new QuestionOption
+                        {
+                            Text      = opt.Text,
+                            IsCorrect = opt.IsCorrect,
+                            SortOrder = idx + 1,
+                            Question  = question
+                        })
+                        .ToList();
+                    return question;
                 })
                 .ToList();
             return quiz;
