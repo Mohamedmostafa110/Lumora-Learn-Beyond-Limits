@@ -1,33 +1,39 @@
+using System.Text;
 using Lumora.Common.Constants;
 using Lumora.Data.Identity;
 using Lumora.Repositories.Interfaces;
+using Lumora.Services.Interfaces;
 using Lumora.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Lumora.Controllers
 {
     [AllowAnonymous]
     public class AccountController : Controller
     {
+        private const int ResetTokenExpiryMinutes = 30;
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IEmailService _emailService;
         private readonly ILogger<AccountController> _logger;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             IUnitOfWork unitOfWork,
-            IWebHostEnvironment environment,
+            IEmailService emailService,
             ILogger<AccountController> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _unitOfWork = unitOfWork;
-            _environment = environment;
+            _emailService = emailService;
             _logger = logger;
         }
 
@@ -181,6 +187,7 @@ namespace Lumora.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("ForgotPasswordPolicy")]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
         {
             if (!ModelState.IsValid)
@@ -188,17 +195,35 @@ namespace Lumora.Controllers
                 return View(model);
             }
 
+            if (!_emailService.IsConfigured)
+            {
+                _logger.LogError("Cannot send password reset email because EmailSettings (ApiKey / FromEmail) are not configured.");
+                ModelState.AddModelError(string.Empty, "Email service is not configured yet. Please configure Brevo EmailSettings (ApiKey and FromEmail).");
+                return View(model);
+            }
+
             var email = model.Email.Trim();
             var user = await _userManager.FindByEmailAsync(email);
-            if (user != null)
+            if (user != null && user.AccountStatus != AccountStatus.Suspended)
             {
-                var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-                var resetUrl = Url.Action(nameof(ResetPassword), "Account", new { email = user.Email, token }, Request.Scheme);
+                var rawToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+                var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+                var resetUrl = Url.Action(
+                    nameof(ResetPassword),
+                    "Account",
+                    new { email = user.Email, token = encodedToken },
+                    Request.Scheme);
 
                 _logger.LogInformation("Password reset requested for {Email}.", email);
-                if (_environment.IsDevelopment())
+
+                if (!string.IsNullOrWhiteSpace(resetUrl))
                 {
-                    ViewBag.DevResetLink = resetUrl;
+                    await _emailService.SendPasswordResetEmailAsync(
+                        user.Email!,
+                        user.FullName,
+                        resetUrl,
+                        ResetTokenExpiryMinutes,
+                        HttpContext.RequestAborted);
                 }
             }
 
@@ -208,16 +233,33 @@ namespace Lumora.Controllers
         }
 
         [HttpGet]
-        public IActionResult ResetPassword(string? email, string? token)
+        public async Task<IActionResult> ResetPassword(string? email, string? token)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
             {
+                TempData["ErrorMessage"] = "Invalid or incomplete password reset link. Please request a new one.";
                 return RedirectToAction(nameof(ForgotPassword));
+            }
+
+            var normalizedEmail = email.Trim();
+            var user = await _userManager.FindByEmailAsync(normalizedEmail);
+            var isValidToken = user != null
+                && user.AccountStatus != AccountStatus.Suspended
+                && TryDecodeResetToken(token, out var decodedToken)
+                && await _userManager.VerifyUserTokenAsync(
+                    user,
+                    _userManager.Options.Tokens.PasswordResetTokenProvider,
+                    UserManager<ApplicationUser>.ResetPasswordTokenPurpose,
+                    decodedToken);
+
+            if (!isValidToken)
+            {
+                ViewBag.InvalidToken = true;
             }
 
             return View(new ResetPasswordViewModel
             {
-                Email = email,
+                Email = normalizedEmail,
                 Token = token
             });
         }
@@ -234,13 +276,32 @@ namespace Lumora.Controllers
             var user = await _userManager.FindByEmailAsync(model.Email.Trim());
             if (user == null)
             {
-                TempData["SuccessMessage"] = "Your password has been reset. Please sign in.";
+                TempData["SuccessMessage"] = "If an account matches this email, your password has been reset. Please sign in.";
                 return RedirectToAction(nameof(Login));
             }
 
-            var result = await _userManager.ResetPasswordAsync(user, model.Token, model.NewPassword);
+            if (user.AccountStatus == AccountStatus.Suspended)
+            {
+                ModelState.AddModelError(string.Empty, "This account has been suspended. Please contact support.");
+                return View(model);
+            }
+
+            if (!TryDecodeResetToken(model.Token, out var decodedToken))
+            {
+                ViewBag.InvalidToken = true;
+                ModelState.AddModelError(string.Empty, "This password reset link is invalid or has expired. Please request a new one.");
+                return View(model);
+            }
+
+            var result = await _userManager.ResetPasswordAsync(user, decodedToken, model.NewPassword);
             if (result.Succeeded)
             {
+                if (await _userManager.IsLockedOutAsync(user))
+                {
+                    await _userManager.SetLockoutEndDateAsync(user, null);
+                }
+                await _userManager.ResetAccessFailedCountAsync(user);
+
                 _logger.LogInformation("Password reset completed for {Email}.", user.Email);
                 TempData["SuccessMessage"] = "Your password has been updated. Please sign in with your new password.";
                 return RedirectToAction(nameof(Login));
@@ -248,6 +309,10 @@ namespace Lumora.Controllers
 
             foreach (var error in result.Errors)
             {
+                if (string.Equals(error.Code, nameof(IdentityErrorDescriber.InvalidToken), StringComparison.Ordinal))
+                {
+                    ViewBag.InvalidToken = true;
+                }
                 ModelState.AddModelError(string.Empty, error.Description);
             }
             return View(model);
@@ -323,6 +388,21 @@ namespace Lumora.Controllers
             }
 
             return RedirectToAction("Dashboard", "Student");
+        }
+
+        private static bool TryDecodeResetToken(string encodedToken, out string decodedToken)
+        {
+            try
+            {
+                var tokenBytes = WebEncoders.Base64UrlDecode(encodedToken);
+                decodedToken = Encoding.UTF8.GetString(tokenBytes);
+                return !string.IsNullOrWhiteSpace(decodedToken);
+            }
+            catch (FormatException)
+            {
+                decodedToken = string.Empty;
+                return false;
+            }
         }
     }
 }
