@@ -12,6 +12,8 @@ namespace Lumora.Repositories.Interfaces
         Task<Course?> GetCourseWithReviewsAsync(string courseId);
 
         // Dashboard queries
-        Task<List<TopCourseDto>> GetTopCoursesByEnrollmentAsync(int take = 5);
+     
+       Task<List<TopCourseDto>> GetTopCoursesByEnrollmentAsync(int take = 5);
+       Task<Course?> GetCourseWithCategoriesAsync(string courseId);
     }
 }

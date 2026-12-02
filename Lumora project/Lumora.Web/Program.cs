@@ -1,4 +1,5 @@
-﻿using Lumora.Data;
+﻿using Lumora.Core.Services.Interfaces;
+using Lumora.Data;
 using Lumora.Infrastructure.Payments;
 using Lumora.Infrastructure.Pdf;
 using Lumora.Infrastructure.Storage;
@@ -7,6 +8,7 @@ using Lumora.Repositories.Interfaces;
 using Lumora.Services.Implementations;
 using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
+using Lumora.Services.Services.Implementations;
 using Lumora.Services.Strategies;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,6 +46,7 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
+builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
 
 var app = builder.Build();
 

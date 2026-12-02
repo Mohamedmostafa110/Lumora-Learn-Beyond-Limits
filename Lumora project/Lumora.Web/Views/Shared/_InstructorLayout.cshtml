@@ -34,22 +34,22 @@
             <ul class="sidebar-menu">
                 <li class="sidebar-label">Faculty Management</li>
                 <li>
-                    <a href="dashboard.html" class="sidebar-link">
+                    <a asp-controller="Instructor" asp-action="Dashboard" class="sidebar-link">
                         <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
                     </a>
                 </li>
                 <li>
-                    <a href="/instructor/coursebuilder/" class="sidebar-link ">
+                    <a asp-controller="Instructor" asp-action="CourseBuilder" class="sidebar-link">
                         <i class="bi bi-pencil-square"></i><span>Course Builder</span>
                     </a>
                 </li>
                 <li>
-                    <a href="/instructor/mediaandquizbuilder/" class="sidebar-link">
+                    <a asp-controller="Instructor" asp-action="MediaAndQuizBuilder" class="sidebar-link">
                         <i class="bi bi-camera-video"></i><span>Media &amp; Quizzes</span>
                     </a>
                 </li>
                 <li>
-                    <a href="/instructor/engagementqna/" class="sidebar-link">
+                    <a asp-controller="Instructor" asp-action="EngagementQna" class="sidebar-link">
                         <i class="bi bi-chat-dots"></i><span>Student Q&amp;A Hub</span>
                     </a>
                 </li>
