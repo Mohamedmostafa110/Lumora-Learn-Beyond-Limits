@@ -13,6 +13,7 @@ namespace Lumora.Models
         public int SortOrder { get; set; }
         public string QuizId { get; set; }
         public Quiz Quiz { get; set; } = null!;
+        public ICollection<QuestionOption> Options { get; set; } = new List<QuestionOption>();
         public ICollection<AttemptAnswer> AttemptAnswers { get; set; } = new List<AttemptAnswer>();
     }
 }

@@ -43,10 +43,11 @@ builder.Services.AddScoped<IAdminApprovalService, AdminApprovalService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 // 7. Infrastructure Tier: Cloud & External Services
-builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();
+builder.Services.AddScoped<ICloudStorageService, CloudinaryStorageService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
 builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
+builder.Services.AddScoped<IMediaQuizService, MediaQuizService>();
 
 var app = builder.Build();
 

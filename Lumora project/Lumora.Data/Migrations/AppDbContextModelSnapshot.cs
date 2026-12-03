@@ -569,15 +569,26 @@ namespace Lumora.Data.Migrations
                         .HasColumnType("nvarchar(36)")
                         .HasDefaultValueSql("LOWER(CONVERT(nvarchar(36), NEWID()))");
 
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("LessonId")
                         .IsRequired()
                         .HasMaxLength(36)
                         .HasColumnType("nvarchar(36)");
 
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
                     b.Property<string>("ProcessingStatus")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("StorageKey")
                         .IsRequired()
@@ -587,6 +598,9 @@ namespace Lumora.Data.Migrations
                     b.Property<string>("ThumbnailKey")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UploadedAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("MediaAssetId");
 
@@ -801,6 +815,37 @@ namespace Lumora.Data.Migrations
                     b.HasIndex("QuizId");
 
                     b.ToTable("Questions");
+                });
+
+            modelBuilder.Entity("Lumora.Models.QuestionOption", b =>
+                {
+                    b.Property<string>("QuestionOptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)")
+                        .HasDefaultValueSql("LOWER(CONVERT(nvarchar(36), NEWID()))");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("QuestionOptionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("QuestionOptions");
                 });
 
             modelBuilder.Entity("Lumora.Models.QuestionThread", b =>
@@ -1390,6 +1435,17 @@ namespace Lumora.Data.Migrations
                     b.Navigation("Quiz");
                 });
 
+            modelBuilder.Entity("Lumora.Models.QuestionOption", b =>
+                {
+                    b.HasOne("Lumora.Models.Question", "Question")
+                        .WithMany("Options")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("Lumora.Models.QuestionThread", b =>
                 {
                     b.HasOne("Lumora.Models.Course", "Course")
@@ -1575,6 +1631,8 @@ namespace Lumora.Data.Migrations
             modelBuilder.Entity("Lumora.Models.Question", b =>
                 {
                     b.Navigation("AttemptAnswers");
+
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("Lumora.Models.QuestionThread", b =>

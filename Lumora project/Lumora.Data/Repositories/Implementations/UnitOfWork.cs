@@ -13,6 +13,7 @@ namespace Lumora.Repositories.Implementations
         private readonly ConcurrentDictionary<Type, object> _repositories = new();
 
         private ICourseRepository? _courses;
+        private IMediaQuizRepository? _mediaQuizzes;
         private IEnrollmentRepository? _enrollments;
         private ICertificateRepository? _certificates;
         private IOrderRepository? _orders;
@@ -23,6 +24,7 @@ namespace Lumora.Repositories.Implementations
         }
 
         public ICourseRepository Courses => _courses ??= new CourseRepository(_context);
+        public IMediaQuizRepository MediaQuizzes => _mediaQuizzes ??= new MediaQuizRepository(_context);
         public IEnrollmentRepository Enrollments => _enrollments ??= new EnrollmentRepository(_context);
         public ICertificateRepository Certificates => _certificates ??= new CertificateRepository(_context);
         public IOrderRepository Orders => _orders ??= new OrderRepository(_context);

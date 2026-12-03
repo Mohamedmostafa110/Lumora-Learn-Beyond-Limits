@@ -28,6 +28,7 @@ namespace Lumora.Data
 
         public DbSet<Quiz> Quizzes => Set<Quiz>();
         public DbSet<Question> Questions => Set<Question>();
+        public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
         public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
         public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();
 

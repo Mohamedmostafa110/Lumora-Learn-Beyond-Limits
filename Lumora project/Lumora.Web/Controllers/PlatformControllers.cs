@@ -1,4 +1,5 @@
 using Lumora.Common.Exceptions;
+using Lumora.Core.DTOs.MediaQuizzes;
 using Lumora.Core.Services.Interfaces;
 using Lumora.DTOs.Orders;
 using Lumora.Repositories.Interfaces;
@@ -118,11 +119,13 @@ namespace Lumora.Controllers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICourseBuilderService _courseBuilderService;
+        private readonly IMediaQuizService _mediaQuizService;
 
-        public InstructorController(IUnitOfWork unitOfWork , ICourseBuilderService _courseBuilderService)
+        public InstructorController(IUnitOfWork unitOfWork , ICourseBuilderService _courseBuilderService, IMediaQuizService mediaQuizService)
         {
             _unitOfWork = unitOfWork;
             this._courseBuilderService = _courseBuilderService;
+            _mediaQuizService = mediaQuizService;
         }
        
 
@@ -266,9 +269,173 @@ namespace Lumora.Controllers
         {
             return View();
         }
-        public IActionResult MediaAndQuizBuilder()
+        [HttpGet]
+        public async Task<IActionResult> MediaAndQuizBuilder(string? CourseId)
         {
-            return View();
+            var vm = new MediaAndQuizBuilderViewModel();
+            var courses = await _mediaQuizService.GetInstructorCoursesAsync(CurrentInstructorId);
+            vm.Courses = courses
+                .Select(c => new SelectListItem(c.Title, c.CourseId))
+                .ToList();
+
+            var selectedCourseId = string.IsNullOrEmpty(CourseId)
+                ? courses.FirstOrDefault()?.CourseId
+                : CourseId;
+
+            if (!string.IsNullOrEmpty(selectedCourseId))
+            {
+                vm.SelectedCourseId = selectedCourseId;
+                vm.Course = await _mediaQuizService.GetBuilderDataAsync(selectedCourseId, CurrentInstructorId);
+            }
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddQuiz(QuizFormDto dto)
+        {
+            try
+            {
+                await _mediaQuizService.AddQuizAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Quiz added successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateQuiz(QuizFormDto dto)
+        {
+            try
+            {
+                await _mediaQuizService.UpdateQuizAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Quiz updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteQuiz(string quizId, string courseId)
+        {
+            try
+            {
+                await _mediaQuizService.DeleteQuizAsync(quizId, CurrentInstructorId);
+                TempData["Success"] = "Quiz deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddQuestion(QuestionFormDto dto)
+        {
+            try
+            {
+                NormalizeCorrectOption(dto);
+                await _mediaQuizService.AddQuestionAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Question added successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateQuestion(QuestionFormDto dto)
+        {
+            try
+            {
+                NormalizeCorrectOption(dto);
+                await _mediaQuizService.UpdateQuestionAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Question updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteQuestion(string questionId, string courseId)
+        {
+            try
+            {
+                await _mediaQuizService.DeleteQuestionAsync(questionId, CurrentInstructorId);
+                TempData["Success"] = "Question deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UploadMedia(string CourseId, string LessonId, IFormFile file)
+        {
+            try
+            {
+                if (file == null || file.Length == 0)
+                    throw new ArgumentException("Choose a video file first.");
+
+                using var stream = file.OpenReadStream();
+                await _mediaQuizService.AddMediaAsync(LessonId, file.FileName, file.ContentType, file.Length, stream, CurrentInstructorId);
+                TempData["Success"] = "Media uploaded successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteMedia(string mediaAssetId, string courseId)
+        {
+            try
+            {
+                await _mediaQuizService.DeleteMediaAsync(mediaAssetId, CurrentInstructorId);
+                TempData["Success"] = "Media deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        private static void NormalizeCorrectOption(QuestionFormDto dto)
+        {
+            if (dto.CorrectOptionIndex != null) return;
+            if (string.IsNullOrWhiteSpace(dto.newQCorrect)) return;
+
+            if (int.TryParse(dto.newQCorrect, out var index))
+            {
+                dto.CorrectOptionIndex = index;
+                return;
+            }
+
+            dto.CorrectOptionIndex = dto.newQCorrect.Trim().ToLower() switch
+            {
+                "a" => 0,
+                "b" => 1,
+                "c" => 2,
+                "d" => 3,
+                _ => null
+            };
         }
       #endregion
     }
