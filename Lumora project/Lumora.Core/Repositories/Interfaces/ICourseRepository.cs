@@ -8,6 +8,7 @@ namespace Lumora.Repositories.Interfaces
         Task<IReadOnlyList<Course>> GetPublishedCoursesAsync(string? categoryId = null, Difficulty? difficulty = null, string? searchTerm = null);
         Task<Course?> GetCourseWithFullCurriculumAsync(string courseId);
         Task<IReadOnlyList<Course>> GetCoursesByInstructorAsync(string instructorId);
+        Task<IReadOnlyList<Course>> GetInstructorCoursesWithDetailsAsync(string instructorId);
         Task<IReadOnlyList<Course>> GetPendingApprovalCoursesAsync();
         Task<Course?> GetCourseWithReviewsAsync(string courseId);
 

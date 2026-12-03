@@ -1,16 +1,11 @@
-using Lumora.Common.Constants;
 using Lumora.Common.Exceptions;
-using Lumora.DTOs.Courses;
 using Lumora.DTOs.Orders;
-using Lumora.Extensions;
 using Lumora.Repositories.Interfaces;
 using Lumora.Services.Interfaces;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Lumora.Controllers
 {
-    [AllowAnonymous]
     public class VerificationController : Controller
     {
         private readonly ICertificateVerificationService _verificationService;
@@ -33,7 +28,6 @@ namespace Lumora.Controllers
         }
     }
 
-    [AllowAnonymous]
     public class CatalogController : Controller
     {
         private readonly ICourseCatalogService _catalogService;
@@ -59,50 +53,19 @@ namespace Lumora.Controllers
         }
     }
 
-    [Authorize(Roles = PlatformRoles.Student)]
     public class CheckoutController : Controller
     {
         private readonly ICheckoutService _checkoutService;
-        private readonly ICourseCatalogService _catalogService;
-        private readonly IUnitOfWork _unitOfWork;
 
-        public CheckoutController(
-            ICheckoutService checkoutService,
-            ICourseCatalogService catalogService,
-            IUnitOfWork unitOfWork)
+        public CheckoutController(ICheckoutService checkoutService)
         {
             _checkoutService = checkoutService;
-            _catalogService = catalogService;
-            _unitOfWork = unitOfWork;
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Index(string? courseId)
-        {
-            CourseDetailDto? course = null;
-            if (!string.IsNullOrEmpty(courseId))
-            {
-                course = await _catalogService.GetCourseDetailsAsync(courseId);
-            }
-            return View(course);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Process([FromForm] CheckoutRequestDto request)
         {
-            var userId = User.GetUserId();
-            var student = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
-
-            if (student == null)
-            {
-                return Forbid();
-            }
-
-            request.StudentId = student.StudentId;
-
             try
             {
                 var summary = await _checkoutService.ProcessCheckoutAsync(request);
@@ -121,116 +84,49 @@ namespace Lumora.Controllers
         }
 
         [HttpGet]
-        public IActionResult Confirmation(string orderId)
+        public IActionResult Confirmation(int orderId)
         {
             ViewBag.OrderId = orderId;
             return View();
         }
     }
 
-
-    [Authorize(Roles = PlatformRoles.Student)]
     public class StudentController : Controller
     {
         private readonly IDashboardService _dashboard;
-        private readonly IStudentPortalService _studentPortal;
-        private readonly IUnitOfWork _unitOfWork;
 
-        public StudentController(
-            IDashboardService dashboard,
-            IStudentPortalService studentPortal,
-            IUnitOfWork unitOfWork)
+        public StudentController(IDashboardService dashboard)
         {
             _dashboard = dashboard;
-            _studentPortal = studentPortal;
-            _unitOfWork = unitOfWork;
-        }
-
-        private async Task<Lumora.Models.Student?> GetCurrentStudentAsync()
-        {
-            var userId = User.GetUserId();
-
-            if (string.IsNullOrEmpty(userId))
-                return null;
-
-            return await _unitOfWork.Students
-                .FirstOrDefaultAsync(s => s.UserId == userId);
         }
 
         [HttpGet]
-        public async Task<IActionResult> Dashboard()
+        public async Task<IActionResult> Dashboard(string studentId = "2")
         {
-            var student = await GetCurrentStudentAsync();
-
-            if (student == null)
-                return Forbid();
-
-            var model = await _dashboard.GetStudentDashboardAsync(student.StudentId);
+            var model = await _dashboard.GetStudentDashboardAsync(studentId);
             return View(model);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> MyCourses()
-        {
-            var student = await GetCurrentStudentAsync();
-
-            if (student == null)
-                return Forbid();
-
-            var courses = await _studentPortal.GetMyCoursesAsync(student.StudentId);
-
-            return View(courses);
         }
     }
 
-
-    [Authorize(Roles = PlatformRoles.Instructor)]
     public class InstructorController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IDashboardService _dashboard;
 
-        public InstructorController(IUnitOfWork unitOfWork)
+        public InstructorController(IUnitOfWork unitOfWork, IDashboardService dashboard)
         {
             _unitOfWork = unitOfWork;
+            _dashboard = dashboard;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Dashboard()
+        public async Task<IActionResult> Dashboard(string instructorId = "1")
         {
-            var userId = User.GetUserId();
-            var instructor = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Instructors.FirstOrDefaultAsync(i => i.UserId == userId);
-
-            if (instructor == null)
-            {
-                return Forbid();
-            }
-
-            var courses = await _unitOfWork.Courses.GetCoursesByInstructorAsync(instructor.InstructorId);
-            return View(courses);
-        }
-
-        [HttpGet]
-        public IActionResult CourseBuilder()
-        {
-            return View();
-        }
-
-        [HttpGet]
-        public IActionResult EngagementQna()
-        {
-            return View();
-        }
-
-        [HttpGet]
-        public IActionResult MediaAndQuizBuilder()
-        {
-            return View();
+            var model = await _dashboard.GetInstructorDashboardAsync(instructorId);
+            return View(model);
         }
     }
 
-    [Authorize(Roles = PlatformRoles.Admin)]
     public class AdminController : Controller
     {
         private readonly IAdminApprovalService _approvalService;
@@ -252,57 +148,18 @@ namespace Lumora.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ApproveCourse(string courseId)
+        public async Task<IActionResult> ApproveCourse(string adminId, string courseId)
         {
-            var userId = User.GetUserId();
-            var admin = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Admins.FirstOrDefaultAsync(a => a.UserId == userId);
-
-            if (admin == null)
-            {
-                return Forbid();
-            }
-
-            await _approvalService.ApproveCourseAsync(admin.AdminId, courseId);
+            await _approvalService.ApproveCourseAsync(adminId, courseId);
             return RedirectToAction(nameof(Dashboard));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> RejectCourse(string courseId, string feedback)
+        public async Task<IActionResult> RejectCourse(string adminId, string courseId, string feedback)
         {
-            var userId = User.GetUserId();
-            var admin = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Admins.FirstOrDefaultAsync(a => a.UserId == userId);
-
-            if (admin == null)
-            {
-                return Forbid();
-            }
-
-            await _approvalService.RejectCourseAsync(admin.AdminId, courseId, feedback);
+            await _approvalService.RejectCourseAsync(adminId, courseId, feedback);
             return RedirectToAction(nameof(Dashboard));
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> CourseApprovals()
-        {
-            ViewBag.PendingCourses = await _approvalService.GetPendingApprovalCoursesAsync();
-            return View();
-        }
-
-        [HttpGet]
-        public IActionResult TaxonomyAndCoupons()
-        {
-            return View();
-        }
-
-        [HttpGet]
-        public IActionResult UsersManagement()
-        {
-            return View();
         }
     }
 }

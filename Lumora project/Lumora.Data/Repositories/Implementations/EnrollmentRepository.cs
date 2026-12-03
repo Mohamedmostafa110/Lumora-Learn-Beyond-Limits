@@ -20,7 +20,6 @@ namespace Lumora.Repositories.Implementations
         public async Task<IReadOnlyList<Enrollment>> GetStudentEnrollmentsWithProgressAsync(string studentId)
         {
             return await _context.Enrollments
-                .AsNoTracking()
                 .Where(e => e.StudentId == studentId)
                 .Include(e => e.Course)
                     .ThenInclude(c => c.Lessons)

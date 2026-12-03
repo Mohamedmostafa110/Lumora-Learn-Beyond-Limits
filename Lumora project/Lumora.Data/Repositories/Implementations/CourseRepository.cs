@@ -88,6 +88,10 @@ namespace Lumora.Repositories.Implementations
         {
             return await _dbSet.AsNoTracking()
                 .Where(c => c.Status == CourseStatus.Published)
+                .Include(c => c.Instructor)
+                .Include(c => c.Enrollments)
+                .Include(c => c.Reviews)
+                .Include(c => c.OrderItems)
                 .OrderByDescending(c => c.Enrollments.Count)
                 .Take(take)
                 .Select(c => new TopCourseDto
@@ -101,6 +105,19 @@ namespace Lumora.Repositories.Implementations
                                         : 0,
                     Revenue         = c.OrderItems.Sum(i => i.PriceAtPurchase)
                 })
+                .ToListAsync();
+        }
+        public async Task<IReadOnlyList<Course>> GetInstructorCoursesWithDetailsAsync(string instructorId)
+        {
+            return await _context.Courses
+                .Where(c => c.InstructorId == instructorId)
+                .Include(c => c.CourseCategories).ThenInclude(cc => cc.Category)
+                .Include(c => c.Lessons)
+                .Include(c => c.Enrollments)
+                .Include(c => c.Reviews)
+                .Include(c => c.OrderItems).ThenInclude(oi => oi.Order)
+                .Include(c => c.QuestionThreads).ThenInclude(t => t.Answers)
+                .AsSplitQuery()
                 .ToListAsync();
         }
     }

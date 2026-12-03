@@ -1,7 +1,4 @@
 ﻿using Lumora.Data;
-using Lumora.Data.Identity;
-using Lumora.Identity;
-using Lumora.Infrastructure.Email;
 using Lumora.Infrastructure.Payments;
 using Lumora.Infrastructure.Pdf;
 using Lumora.Infrastructure.Storage;
@@ -10,12 +7,8 @@ using Lumora.Repositories.Interfaces;
 using Lumora.Services.Implementations;
 using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
-using Lumora.Services.Services.Implementations;
 using Lumora.Services.Strategies;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,66 +20,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found in appsettings.json.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString, sqlOptions =>
-        sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
-
-// 2b. Security & Identity Tier: ASP.NET Core Identity & Hardened Auth Cookie
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
-{
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequiredLength = 8;
-
-    options.User.RequireUniqueEmail = true;
-
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.AllowedForNewUsers = true;
-})
-.AddEntityFrameworkStores<AppDbContext>()
-.AddDefaultTokenProviders();
-
-builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
-{
-    options.TokenLifespan = TimeSpan.FromMinutes(30);
-});
-
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("ForgotPasswordPolicy", limiterOptions =>
-    {
-        limiterOptions.PermitLimit = 5;
-        limiterOptions.Window = TimeSpan.FromMinutes(1);
-        limiterOptions.QueueLimit = 0;
-    });
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
-        await context.HttpContext.Response.WriteAsync(
-            "Too many password reset requests. Please wait a minute and try again.",
-            cancellationToken);
-    };
-});
-
-builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, LumoraClaimsPrincipalFactory>();
-
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.Cookie.Name = "Lumora.Auth";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
-        ? CookieSecurePolicy.SameAsRequest
-        : CookieSecurePolicy.Always;
-    options.LoginPath = "/Account/Login";
-    options.LogoutPath = "/Account/Logout";
-    options.AccessDeniedPath = "/Account/AccessDenied";
-    options.ExpireTimeSpan = TimeSpan.FromDays(30);
-    options.SlidingExpiration = true;
-});
+    options.UseSqlServer(connectionString));
 
 // 3. Data Access Tier: Unit of Work & Repositories
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -105,15 +39,8 @@ builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<ICertificateVerificationService, CertificateVerificationService>();
 builder.Services.AddScoped<IAdminApprovalService, AdminApprovalService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<IStudentPortalService, StudentPortalService>();
 
 // 7. Infrastructure Tier: Cloud & External Services
-builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(EmailSettings.SectionName));
-builder.Services.AddHttpClient<IEmailService, BrevoEmailService>(client =>
-{
-    client.BaseAddress = new Uri("https://api.brevo.com/");
-    client.Timeout = TimeSpan.FromSeconds(15);
-});
 builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
@@ -123,16 +50,11 @@ var app = builder.Build();
 // Automatically seed initial platform data if empty
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
-    var context = services.GetRequiredService<AppDbContext>();
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await context.Database.MigrateAsync();
 
-    var uow = services.GetRequiredService<IUnitOfWork>();
+    var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
     await DbSeeder.SeedAsync(uow);
-
-    var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-    await DbSeeder.SeedIdentityAsync(userManager, roleManager, context);
 }
 
 // Configure HTTP Request Pipeline
@@ -140,16 +62,13 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
-    app.UseHttpsRedirection();
 }
 
+app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
 
-app.UseRateLimiter();
-
-app.UseAuthentication();
 app.UseAuthorization();
 
 // Map default route to Home/Index (Public Landing Page)

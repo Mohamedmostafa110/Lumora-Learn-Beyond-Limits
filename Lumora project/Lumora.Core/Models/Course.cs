@@ -28,6 +28,5 @@ namespace Lumora.Models
         public ICollection<Review> Reviews { get; set; } = new List<Review>();
         public ICollection<Certificate> Certificates { get; set; } = new List<Certificate>();
         public ICollection<QuestionThread> QuestionThreads { get; set; } = new List<QuestionThread>();
-        public string? CourseImageUrl { get; set; }
     }
 }
