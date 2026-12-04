@@ -6,6 +6,7 @@ namespace Lumora.Repositories.Interfaces
     {
         ICourseRepository Courses { get; }
         IMediaQuizRepository MediaQuizzes { get; }
+        IEngagementRepository Engagement { get; }
         IEnrollmentRepository Enrollments { get; }
         ICertificateRepository Certificates { get; }
         IOrderRepository Orders { get; }

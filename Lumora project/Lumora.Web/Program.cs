@@ -48,6 +48,7 @@ builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
 builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
 builder.Services.AddScoped<IMediaQuizService, MediaQuizService>();
+builder.Services.AddScoped<IEngagementService, EngagementService>();
 
 var app = builder.Build();
 

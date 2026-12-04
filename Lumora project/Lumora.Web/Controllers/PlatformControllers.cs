@@ -1,4 +1,5 @@
 using Lumora.Common.Exceptions;
+using Lumora.Core.DTOs.Engagement;
 using Lumora.Core.DTOs.MediaQuizzes;
 using Lumora.Core.Services.Interfaces;
 using Lumora.DTOs.Orders;
@@ -120,12 +121,14 @@ namespace Lumora.Controllers
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICourseBuilderService _courseBuilderService;
         private readonly IMediaQuizService _mediaQuizService;
+        private readonly IEngagementService _engagementService;
 
-        public InstructorController(IUnitOfWork unitOfWork , ICourseBuilderService _courseBuilderService, IMediaQuizService mediaQuizService)
+        public InstructorController(IUnitOfWork unitOfWork , ICourseBuilderService _courseBuilderService, IMediaQuizService mediaQuizService, IEngagementService engagementService)
         {
             _unitOfWork = unitOfWork;
             this._courseBuilderService = _courseBuilderService;
             _mediaQuizService = mediaQuizService;
+            _engagementService = engagementService;
         }
        
 
@@ -137,7 +140,7 @@ namespace Lumora.Controllers
         }
 
 
-        #region Habiba
+        #region Habiba 
         private string CurrentInstructorId => "5cff5d2d-321e-456d-8ae2-31cf48685bb0";
         private async Task CategoriesDropdownsAsync(CourseBuilderViewModel vm)
         {
@@ -265,9 +268,55 @@ namespace Lumora.Controllers
             }
             return RedirectToAction(nameof(CourseBuilder), new { CourseId });
         }
-        public IActionResult EngagementQna()
+        [HttpGet]
+        public async Task<IActionResult> EngagementQna(string? filter)
         {
-            return View();
+            var onlyUnanswered = string.Equals(filter, "unanswered", StringComparison.OrdinalIgnoreCase);
+            var data = await _engagementService.GetDashboardAsync(CurrentInstructorId, onlyUnanswered);
+
+            var vm = new EngagementQnaViewModel
+            {
+                Threads = data.Threads,
+                RecentAttempts = data.RecentAttempts,
+                UnansweredCount = data.UnansweredCount,
+                TotalThreads = data.TotalThreads,
+                OnlyUnanswered = onlyUnanswered,
+                Courses = data.Courses
+                    .Select(c => new SelectListItem($"{c.Title} ({c.StudentCount} Students)", c.CourseId))
+                    .ToList()
+            };
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> PostAnswer(AnswerFormDto dto)
+        {
+            try
+            {
+                await _engagementService.PostAnswerAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Answer posted to student thread.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(EngagementQna));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> BroadcastAnnouncement(AnnouncementFormDto dto)
+        {
+            try
+            {
+                await _engagementService.BroadcastAnnouncementAsync(dto, CurrentInstructorId);
+                TempData["Success"] = "Announcement broadcasted to enrolled students.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(EngagementQna));
         }
         [HttpGet]
         public async Task<IActionResult> MediaAndQuizBuilder(string? CourseId)
