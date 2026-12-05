@@ -17,6 +17,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
+using Lumora.Services.Interfaces;
+using Lumora.Services.Services.Implementations;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -107,6 +109,9 @@ builder.Services.AddScoped<ICertificateVerificationService, CertificateVerificat
 builder.Services.AddScoped<IAdminApprovalService, AdminApprovalService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IStudentPortalService, StudentPortalService>();
+builder.Services.AddScoped<IStudentLearningService, StudentLearningService>();
+builder.Services.AddScoped<IQuizService, QuizService>();
+builder.Services.AddScoped<IQuizService, QuizService>();
 
 // 7. Infrastructure Tier: Cloud & External Services
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(EmailSettings.SectionName));

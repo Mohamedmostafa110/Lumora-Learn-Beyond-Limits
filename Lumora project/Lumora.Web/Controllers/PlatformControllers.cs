@@ -134,20 +134,24 @@ namespace Lumora.Controllers
     }
 
 
+
     [Authorize(Roles = PlatformRoles.Student)]
     public class StudentController : Controller
     {
         private readonly IDashboardService _dashboard;
         private readonly IStudentPortalService _studentPortal;
+        private readonly IStudentLearningService _studentLearning;
         private readonly IUnitOfWork _unitOfWork;
 
         public StudentController(
             IDashboardService dashboard,
             IStudentPortalService studentPortal,
+            IStudentLearningService studentLearning,
             IUnitOfWork unitOfWork)
         {
             _dashboard = dashboard;
             _studentPortal = studentPortal;
+            _studentLearning = studentLearning;
             _unitOfWork = unitOfWork;
         }
 
@@ -186,7 +190,117 @@ namespace Lumora.Controllers
 
             return View(courses);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> ContinueLecture(
+            string? courseId,
+            string? lessonId)
+        {
+            if (string.IsNullOrWhiteSpace(courseId))
+                return RedirectToAction(nameof(MyCourses));
+
+            var student = await GetCurrentStudentAsync();
+
+            if (student == null)
+                return Forbid();
+
+            var model = await _studentLearning.GetCoursePlayerAsync(
+                student.StudentId,
+                courseId,
+                lessonId);
+
+            if (model == null)
+                return NotFound();
+
+            return View("CoursePlayer", model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddNote(
+            string courseId,
+            string lessonId,
+            string content)
+        {
+            var student = await GetCurrentStudentAsync();
+
+            if (student == null)
+                return Forbid();
+
+            var result = await _studentLearning.AddNoteAsync(
+                student.StudentId,
+                courseId,
+                lessonId,
+                content);
+
+            TempData[result ? "Success" : "Error"] = result
+                ? "Your note was saved successfully."
+                : "Could not save your note.";
+
+            return RedirectToAction(nameof(ContinueLecture), new
+            {
+                courseId,
+                lessonId
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddBookmark(
+            string courseId,
+            string lessonId,
+            int position)
+        {
+            var student = await GetCurrentStudentAsync();
+
+            if (student == null)
+                return Forbid();
+
+            var result = await _studentLearning.AddBookmarkAsync(
+                student.StudentId,
+                courseId,
+                lessonId,
+                position);
+
+            TempData[result ? "Success" : "Error"] = result
+                ? "Bookmark saved successfully."
+                : "Could not save bookmark.";
+
+            return RedirectToAction(nameof(ContinueLecture), new
+            {
+                courseId,
+                lessonId
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkLessonComplete(
+            string courseId,
+            string lessonId)
+        {
+            var student = await GetCurrentStudentAsync();
+
+            if (student == null)
+                return Forbid();
+
+            var result = await _studentLearning.MarkLessonCompleteAsync(
+                student.StudentId,
+                courseId,
+                lessonId);
+
+            TempData[result ? "Success" : "Error"] = result
+                ? "Lesson marked as completed."
+                : "Could not update lesson progress.";
+
+            return RedirectToAction(nameof(ContinueLecture), new
+            {
+                courseId,
+                lessonId
+            });
+        }
     }
+
 
 
     [Authorize(Roles = PlatformRoles.Instructor)]

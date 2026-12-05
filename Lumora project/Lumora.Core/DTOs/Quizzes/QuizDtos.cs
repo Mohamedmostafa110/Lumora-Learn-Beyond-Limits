@@ -3,7 +3,7 @@ namespace Lumora.DTOs.Quizzes
     public class QuizSubmissionDto
     {
         public string QuizId { get; set; } = null!;
-        public string StudentId { get; set; } = null!;
+
         public Dictionary<string, string> Answers { get; set; } = new(); // QuestionId -> Response
     }
 
