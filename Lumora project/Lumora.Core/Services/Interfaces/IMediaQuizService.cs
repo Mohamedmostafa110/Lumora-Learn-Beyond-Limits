@@ -10,6 +10,7 @@ namespace Lumora.Core.Services.Interfaces
     {
         Task<IReadOnlyList<MediaQuizCourseListItemDto>> GetInstructorCoursesAsync(string instructorId);
         Task<MediaQuizCourseDto?> GetBuilderDataAsync(string courseId, string instructorId);
+        Task<LessonVideoDto?> GetLessonVideoAsync(string lessonId);
 
         Task<string> AddQuizAsync(QuizFormDto dto, string instructorId);
         Task UpdateQuizAsync(QuizFormDto dto, string instructorId);

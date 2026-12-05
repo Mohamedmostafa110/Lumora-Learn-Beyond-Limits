@@ -97,4 +97,16 @@ namespace Lumora.Core.DTOs.MediaQuizzes
         public int? CorrectOptionIndex { get; set; }
         public string? newQCorrect { get; set; }
     }
+
+    public class LessonVideoDto
+    {
+        public string LessonId { get; set; } = null!;
+        public string LessonTitle { get; set; } = null!;
+        public string MediaAssetId { get; set; } = null!;
+        public string FileName { get; set; } = null!;
+        public string ContentType { get; set; } = null!;
+        public long? SizeBytes { get; set; }
+        public DateTime? UploadedAt { get; set; }
+        public string Url { get; set; } = null!;
+    }
 }

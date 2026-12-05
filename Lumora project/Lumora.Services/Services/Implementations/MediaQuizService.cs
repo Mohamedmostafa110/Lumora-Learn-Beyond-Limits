@@ -102,6 +102,35 @@ namespace Lumora.Services.Services.Implementations
             };
         }
 
+        public async Task<LessonVideoDto?> GetLessonVideoAsync(string lessonId)
+        {
+            var lesson = await _unitOfWork.MediaQuizzes.GetLessonWithMediaAsync(lessonId);
+
+            if (lesson == null) return null;
+
+            var media = lesson.MediaAssets.Where(m => m.ProcessingStatus == MediaProcessingStatus.Ready)
+                .OrderByDescending(m => m.UploadedAt)
+                .FirstOrDefault();
+
+            if (media == null) return null;
+
+            var url = _storage.GenerateTemporarySignedStreamingUrl(
+                media.StorageKey,
+                TimeSpan.FromMinutes(30));
+
+            return new LessonVideoDto
+            {
+                LessonId = lesson.LessonId,
+                LessonTitle = lesson.Title,
+                MediaAssetId = media.MediaAssetId,
+                FileName = media.OriginalFileName ?? media.StorageKey,
+                ContentType = media.ContentType ?? "video/mp4",
+                SizeBytes = media.SizeBytes,
+                UploadedAt = media.UploadedAt,
+                Url = url
+            };
+        }
+
         public async Task<string> AddQuizAsync(QuizFormDto dto, string instructorId)
         {
             if (string.IsNullOrWhiteSpace(dto.Title))
