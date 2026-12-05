@@ -604,12 +604,8 @@ namespace Lumora.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Dashboard()
-        {
-            ViewBag.PendingCourses = await _approvalService.GetPendingApprovalCoursesAsync();
-            ViewBag.TotalOrders = await _unitOfWork.Orders.CountAsync();
-            return View();
-        }
+        public IActionResult Dashboard()
+            => RedirectToAction("Index", "AdminDashboard");
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -648,22 +644,15 @@ namespace Lumora.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> CourseApprovals()
-        {
-            ViewBag.PendingCourses = await _approvalService.GetPendingApprovalCoursesAsync();
-            return View();
-        }
+        public IActionResult CourseApprovals()
+            => RedirectToAction("Index", "AdminCourseApprovals");
 
         [HttpGet]
         public IActionResult TaxonomyAndCoupons()
-        {
-            return View();
-        }
+            => RedirectToAction("Index", "AdminTaxonomyAndCoupons");
 
         [HttpGet]
         public IActionResult UsersManagement()
-        {
-            return View();
-        }
+            => RedirectToAction("Index", "AdminUsersManagement");
     }
 }

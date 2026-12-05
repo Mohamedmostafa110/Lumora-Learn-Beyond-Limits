@@ -103,14 +103,15 @@
     // ------------------------------------------------------------------------
     const adminGrowthCanvas = document.getElementById('adminPlatformGrowthChart');
     if (adminGrowthCanvas) {
+      const growthData = adminGrowthCanvas.dataset.chart ? JSON.parse(adminGrowthCanvas.dataset.chart) : null;
       new Chart(adminGrowthCanvas, {
         type: 'line',
         data: {
-          labels: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
+          labels: growthData ? growthData.labels : ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
           datasets: [
             {
-              label: 'Active Enterprise Learners',
-              data: [18000, 24000, 31000, 37500, 43000, 48200, 52400],
+              label: growthData ? 'New Learners' : 'Active Enterprise Learners',
+              data: growthData ? growthData.learners : [18000, 24000, 31000, 37500, 43000, 48200, 52400],
               borderColor: '#14243A',
               backgroundColor: 'rgba(20, 36, 58, 0.08)',
               borderWidth: 3,
@@ -121,7 +122,7 @@
             },
             {
               label: 'Verifiable Certs Issued',
-              data: [1200, 1850, 2600, 3400, 4100, 4900, 5820],
+              data: growthData ? growthData.certs : [1200, 1850, 2600, 3400, 4100, 4900, 5820],
               borderColor: '#D6B779',
               backgroundColor: 'rgba(214, 183, 121, 0.1)',
               borderWidth: 2.5,
@@ -154,13 +155,14 @@
     // ------------------------------------------------------------------------
     const adminUserDoughnutCanvas = document.getElementById('adminUserRoleDoughnut');
     if (adminUserDoughnutCanvas) {
+      const roleData = adminUserDoughnutCanvas.dataset.chart ? JSON.parse(adminUserDoughnutCanvas.dataset.chart) : null;
       new Chart(adminUserDoughnutCanvas, {
         type: 'doughnut',
         data: {
-          labels: ['Enterprise Students (94%)', 'Practitioner Faculty (4.5%)', 'Governance Admins (1.5%)'],
+          labels: roleData ? roleData.labels : ['Enterprise Students (94%)', 'Practitioner Faculty (4.5%)', 'Governance Admins (1.5%)'],
           datasets: [
             {
-              data: [49250, 2350, 800],
+              data: roleData ? roleData.values : [49250, 2350, 800],
               backgroundColor: [
                 '#14243A', /* Midnight Navy */
                 '#D6B779', /* Champagne Gold */

@@ -1,6 +1,9 @@
+using Lumora.Core.Repositories;
+using Lumora.Core.Repositories.Interfaces;
 using Lumora.Core.Services.Interfaces;
 using Lumora.Data;
 using Lumora.Data.Identity;
+using Lumora.Data.Repositories.Implementations;
 using Lumora.Identity;
 using Lumora.Infrastructure.Email;
 using Lumora.Infrastructure.Payments;
@@ -8,6 +11,7 @@ using Lumora.Infrastructure.Pdf;
 using Lumora.Infrastructure.Storage;
 using Lumora.Repositories.Implementations;
 using Lumora.Repositories.Interfaces;
+using Lumora.Services;
 using Lumora.Services.Implementations;
 using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
@@ -109,6 +113,16 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IStudentPortalService, StudentPortalService>();
 builder.Services.AddScoped<IStudentLearningService, StudentLearningService>();
 builder.Services.AddScoped<IQuizService, QuizService>();
+
+// 6b. Admin area: Repositories & Services
+builder.Services.AddScoped<IAdminDashboardRepository, AdminDashboardRepository>();
+builder.Services.AddScoped<IAdminCourseApprovalRepository, AdminCourseApprovalRepository>();
+builder.Services.AddScoped<IAdminUserManagementRepository, AdminUserManagementRepository>();
+builder.Services.AddScoped<IAdminTaxonomyCouponRepository, AdminTaxonomyCouponRepository>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IAdminCourseApprovalService, AdminCourseApprovalService>();
+builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
+builder.Services.AddScoped<IAdminTaxonomyCouponService, AdminTaxonomyCouponService>();
 
 // 7. Infrastructure Tier: Cloud & External Services
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(EmailSettings.SectionName));

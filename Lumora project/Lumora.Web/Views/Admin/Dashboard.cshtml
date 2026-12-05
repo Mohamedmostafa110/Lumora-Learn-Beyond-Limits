@@ -1,4 +1,6 @@
-﻿@{
+﻿@using Lumora.Web.ViewModels.Admin
+@model AdminDashboardViewModel
+@{
     ViewData["Title"] = "Admin Governance Console";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
@@ -10,8 +12,8 @@
             <p class="text-muted small mb-0">Platform-wide health telemetry, curriculum approval queues, and cryptographic certificate issuance oversight.</p>
         </div>
         <div class="d-flex gap-2">
-            <a asp-controller="Admin" asp-action="CourseApprovals" class="btn btn-cta btn-sm">
-                <i class="bi bi-shield-check me-1"></i>Review Pending Courses (3)
+            <a asp-controller="AdminCourseApprovals" asp-action="Index" class="btn btn-cta btn-sm">
+                <i class="bi bi-shield-check me-1"></i>Review Pending Courses (@Model.Summary.PendingQaQueueCount)
             </a>
         </div>
     </div>
@@ -23,8 +25,8 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Total Learners</small>
-                        <div class="kpi-value">52,400</div>
-                        <span class="kpi-trend"><i class="bi bi-arrow-up-right"></i>+14.2% Growth</span>
+                        <div class="kpi-value">@Model.Summary.TotalLearners.ToString("N0")</div>
+                        <span class="kpi-trend"><i class="bi bi-arrow-up-right"></i>+@Model.Summary.LearnersGrowthPercentage.ToString("0.0")% Growth</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-people-fill"></i>
@@ -38,8 +40,8 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Live Curricula</small>
-                        <div class="kpi-value">142</div>
-                        <span class="kpi-trend"><i class="bi bi-check-circle"></i>Across 6 Tracks</span>
+                        <div class="kpi-value">@Model.Summary.LiveCurriculaCount.ToString("N0")</div>
+                        <span class="kpi-trend"><i class="bi bi-check-circle"></i>Across @Model.Summary.TracksCount Tracks</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-collection-play-fill"></i>
@@ -53,7 +55,7 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Verifiable Certs</small>
-                        <div class="kpi-value">5,820</div>
+                        <div class="kpi-value">@Model.Summary.VerifiableCertsCount.ToString("N0")</div>
                         <span class="kpi-trend"><i class="bi bi-patch-check-fill"></i>100% Stamped</span>
                     </div>
                     <div class="kpi-icon-box">
@@ -68,8 +70,8 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Pending QA Queue</small>
-                        <div class="kpi-value">3</div>
-                        <span class="kpi-trend"><i class="bi bi-hourglass-split"></i>Action Required</span>
+                        <div class="kpi-value">@Model.Summary.PendingQaQueueCount</div>
+                        <span class="kpi-trend"><i class="bi bi-hourglass-split"></i>@(Model.Summary.PendingQaQueueCount > 0 ? "Action Required" : "Queue Clear")</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-shield-exclamation"></i>
@@ -92,7 +94,10 @@
                     <span class="badge badge-gold">NAVY &bull; GOLD TELEMETRY</span>
                 </div>
                 <div style="height: 290px;">
-                    <canvas id="adminPlatformGrowthChart"></canvas>
+                    <canvas id="adminPlatformGrowthChart" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
+                        labels = Model.MonthlyGrowth.Select(m => m.MonthLabel),
+                        learners = Model.MonthlyGrowth.Select(m => m.ActiveLearners),
+                        certs = Model.MonthlyGrowth.Select(m => m.IssuedCertificates) })"></canvas>
                 </div>
             </div>
         </div>
@@ -107,7 +112,9 @@
                     </div>
                 </div>
                 <div style="height: 290px;">
-                    <canvas id="adminUserRoleDoughnut"></canvas>
+                    <canvas id="adminUserRoleDoughnut" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
+                        labels = Model.RoleDistribution.Select(r => r.RoleName + " (" + r.Percentage + "%)"),
+                        values = Model.RoleDistribution.Select(r => r.Count) })"></canvas>
                 </div>
             </div>
         </div>
@@ -133,38 +140,26 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td><code>EVT-98420-APV</code></td>
-                        <td><span class="badge badge-gold">COURSE_APPROVED</span></td>
-                        <td><strong>Distributed Systems at Scale</strong></td>
-                        <td>Admin (Staff Lead)</td>
-                        <td>Nov 12, 2026 &bull; 19:42 UTC</td>
-                        <td class="text-end"><span class="badge badge-gold">COMMITTED</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EVT-98419-CRT</code></td>
-                        <td><span class="badge badge-navy">CERTIFICATE_STAMPED</span></td>
-                        <td><code>LUM-2026-9842 (Mohamed M.)</code></td>
-                        <td>Automated Grading Engine</td>
-                        <td>Nov 12, 2026 &bull; 18:30 UTC</td>
-                        <td class="text-end"><span class="badge badge-gold">COMMITTED</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EVT-98418-CPN</code></td>
-                        <td><span class="badge badge-slate">COUPON_CREATED</span></td>
-                        <td><code>LUMORA-ENTERPRISE-20</code></td>
-                        <td>Commercial Admin</td>
-                        <td>Nov 12, 2026 &bull; 15:10 UTC</td>
-                        <td class="text-end"><span class="badge badge-gold">ACTIVE</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EVT-98417-QNT</code></td>
-                        <td><span class="badge badge-error">COURSE_CHANGES_REQUESTED</span></td>
-                        <td><strong>Kubernetes Microservices Mesh</strong></td>
-                        <td>Admin Reviewer</td>
-                        <td>Nov 11, 2026 &bull; 21:05 UTC</td>
-                        <td class="text-end"><span class="badge badge-slate">DISPATCHED</span></td>
-                    </tr>
+                    @if (Model.RecentAuditLogs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">No recent governance audit events recorded.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var log in Model.RecentAuditLogs)
+                        {
+                            <tr>
+                                <td><code>@log.EventId</code></td>
+                                <td><span class="badge badge-gold">@log.ActionType</span></td>
+                                <td><strong>@log.TargetResource</strong></td>
+                                <td>@log.Actor</td>
+                                <td>@log.Timestamp.ToString("MMM dd, yyyy • HH:mm") UTC</td>
+                                <td class="text-end"><span class="badge badge-gold">@log.Status</span></td>
+                            </tr>
+                        }
+                    }
                 </tbody>
             </table>
         </div>

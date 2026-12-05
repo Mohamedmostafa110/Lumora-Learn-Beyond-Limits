@@ -1,4 +1,6 @@
-﻿<!DOCTYPE html>
+﻿@using Lumora.Core.Repositories
+@inject IAdminCourseApprovalRepository ApprovalRepository
+<!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
@@ -22,7 +24,8 @@
 </head>
 <body>
     @{
-        var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+        var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+        var pendingQaCount = await ApprovalRepository.GetPendingCoursesCountAsync();
     }
     <div class="dashboard-wrapper">
         <!-- [MVC LAYOUT: _Sidebar Start] -->
@@ -37,31 +40,31 @@
             <ul class="sidebar-menu">
                 <li class="sidebar-label">Platform Governance</li>
                 <li>
-                    <a asp-controller="Admin"
-                       asp-action="Dashboard"
-                       class="sidebar-link @(currentAction == "Dashboard" ? "active" : "")">
+                    <a asp-controller="AdminDashboard"
+                       asp-action="Index"
+                       class="sidebar-link @(currentController == "AdminDashboard" ? "active" : "")">
                         <i class="bi bi-speedometer2"></i><span>Master Console</span>
                     </a>
                 </li>
                 <li>
-                    <a asp-controller="Admin"
-                       asp-action="CourseApprovals"
-                       class="sidebar-link @(currentAction == "CourseApprovals" ? "active" : "")">
+                    <a asp-controller="AdminCourseApprovals"
+                       asp-action="Index"
+                       class="sidebar-link @(currentController == "AdminCourseApprovals" ? "active" : "")">
                         <i class="bi bi-shield-check"></i><span>Course QA Queue</span>
-                        <span class="badge badge-gold ms-auto">3</span>
+                        <span class="badge badge-gold ms-auto">@pendingQaCount</span>
                     </a>
                 </li>
                 <li>
-                    <a asp-controller="Admin"
-                       asp-action="UsersManagement"
-                       class="sidebar-link @(currentAction == "UsersManagement" ? "active" : "")">
+                    <a asp-controller="AdminUsersManagement"
+                       asp-action="Index"
+                       class="sidebar-link @(currentController == "AdminUsersManagement" ? "active" : "")">
                         <i class="bi bi-people-fill"></i><span>Users Management</span>
                     </a>
                 </li>
                 <li>
-                    <a asp-controller="Admin"
-                       asp-action="TaxonomyAndCoupons"
-                       class="sidebar-link @(currentAction == "TaxonomyAndCoupons" ? "active" : "")">
+                    <a asp-controller="AdminTaxonomyAndCoupons"
+                       asp-action="Index"
+                       class="sidebar-link @(currentController == "AdminTaxonomyAndCoupons" ? "active" : "")">
                         <i class="bi bi-tags-fill"></i><span>Taxonomy &amp; Coupons</span>
                     </a>
                 </li>
