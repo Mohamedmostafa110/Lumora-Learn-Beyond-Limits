@@ -1,12 +1,17 @@
 using Lumora.Common.Constants;
 using Lumora.Common.Exceptions;
+using Lumora.Core.DTOs.Engagement;
+using Lumora.Core.DTOs.MediaQuizzes;
+using Lumora.Core.Services.Interfaces;
 using Lumora.DTOs.Courses;
 using Lumora.DTOs.Orders;
 using Lumora.Extensions;
 using Lumora.Repositories.Interfaces;
 using Lumora.Services.Interfaces;
+using Lumora.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace Lumora.Controllers
 {
@@ -189,48 +194,456 @@ namespace Lumora.Controllers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IDashboardService _dashboard;
+        private readonly ICourseBuilderService _courseBuilderService;
+        private readonly IMediaQuizService _mediaQuizService;
+        private readonly IEngagementService _engagementService;
 
-        public InstructorController(IUnitOfWork unitOfWork, IDashboardService dashboard)
+        public InstructorController(
+            IUnitOfWork unitOfWork,
+            IDashboardService dashboard,
+            ICourseBuilderService courseBuilderService,
+            IMediaQuizService mediaQuizService,
+            IEngagementService engagementService)
         {
             _unitOfWork = unitOfWork;
             _dashboard = dashboard;
+            _courseBuilderService = courseBuilderService;
+            _mediaQuizService = mediaQuizService;
+            _engagementService = engagementService;
+        }
+
+        private async Task<string?> GetCurrentInstructorIdAsync()
+        {
+            var userId = User.GetUserId();
+            if (string.IsNullOrEmpty(userId))
+                return null;
+
+            var instructor = await _unitOfWork.Instructors
+                .FirstOrDefaultAsync(i => i.UserId == userId);
+
+            return instructor?.InstructorId;
         }
 
         [HttpGet]
         public async Task<IActionResult> Dashboard()
         {
-            var userId = User.GetUserId();
-            var instructor = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Instructors.FirstOrDefaultAsync(i => i.UserId == userId);
-
-            if (instructor == null)
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null)
             {
                 return Forbid();
             }
 
-            var model = await _dashboard.GetInstructorDashboardAsync(instructor.InstructorId);
+            var model = await _dashboard.GetInstructorDashboardAsync(instructorId);
             return View(model);
         }
 
-        [HttpGet]
-        public IActionResult CourseBuilder()
+        private async Task CategoriesDropdownsAsync(CourseBuilderViewModel vm)
         {
-            return View();
+            var categories = await _unitOfWork.Categories.GetAllAsync();
+            vm.Categories = categories
+                .Select(c => new SelectListItem(c.Name, c.CategoryId))
+                .ToList();
         }
 
         [HttpGet]
-        public IActionResult EngagementQna()
+        public async Task<IActionResult> CourseBuilder(string? CourseId)
         {
-            return View();
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            var vm = new CourseBuilderViewModel();
+            if (!string.IsNullOrEmpty(CourseId))
+            {
+                var course = await _courseBuilderService.GetCourseAsync(CourseId, instructorId);
+                if (course == null) return NotFound();
+                vm.Course = course;
+            }
+            await CategoriesDropdownsAsync(vm);
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CourseBuilder(CourseBuilderViewModel vm)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (!ModelState.IsValid)
+            {
+                await CategoriesDropdownsAsync(vm);
+                return View(vm);
+            }
+            try
+            {
+                string CourseId;
+                if (string.IsNullOrEmpty(vm.Course.CourseId))
+                {
+                    CourseId = await _courseBuilderService.CreateDraftAsync(vm.Course, instructorId);
+                }
+                else
+                {
+                    await _courseBuilderService.UpdateDraftAsync(vm.Course, instructorId);
+                    CourseId = vm.Course.CourseId;
+                }
+                TempData["Success"] = "Draft saved successfully.";
+                return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                await CategoriesDropdownsAsync(vm);
+                return View(vm);
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddSection(string CourseId, string title)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                TempData["Error"] = "Section title is required.";
+            }
+            else
+            {
+                try
+                {
+                    await _courseBuilderService.AddSectionAsync(CourseId, title, instructorId);
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = ex.Message;
+                }
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> EditSectionTitle(string CourseId, string SectionId, string title)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (string.IsNullOrEmpty(title))
+            {
+                TempData["Error"] = "Section Title is Required";
+            }
+            else
+            {
+                try
+                {
+                    await _courseBuilderService.UpdateSectionTitleAsync(SectionId, title, instructorId);
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = ex.Message;
+                }
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddLesson(string CourseId, string SectionId, string title)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (string.IsNullOrEmpty(title))
+            {
+                TempData["Error"] = "Lesson Title is Required";
+            }
+            else
+            {
+                try
+                {
+                    await _courseBuilderService.AddLessonAsync(SectionId, title, instructorId);
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = ex.Message;
+                }
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SubmitForReview(string CourseId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _courseBuilderService.SubmitForReviewAsync(CourseId, instructorId);
+                TempData["Success"] = "Course submitted for admin review.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
         }
 
         [HttpGet]
-        public IActionResult MediaAndQuizBuilder()
+        public async Task<IActionResult> EngagementQna(string? filter)
         {
-            return View();
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            var onlyUnanswered = string.Equals(filter, "unanswered", StringComparison.OrdinalIgnoreCase);
+            var data = await _engagementService.GetDashboardAsync(instructorId, onlyUnanswered);
+
+            var vm = new EngagementQnaViewModel
+            {
+                Threads = data.Threads,
+                RecentAttempts = data.RecentAttempts,
+                UnansweredCount = data.UnansweredCount,
+                TotalThreads = data.TotalThreads,
+                OnlyUnanswered = onlyUnanswered,
+                Courses = data.Courses
+                    .Select(c => new SelectListItem($"{c.Title} ({c.StudentCount} Students)", c.CourseId))
+                    .ToList()
+            };
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> PostAnswer(AnswerFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _engagementService.PostAnswerAsync(dto, instructorId);
+                TempData["Success"] = "Answer posted to student thread.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(EngagementQna));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> BroadcastAnnouncement(AnnouncementFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _engagementService.BroadcastAnnouncementAsync(dto, instructorId);
+                TempData["Success"] = "Announcement broadcasted to enrolled students.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(EngagementQna));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> MediaAndQuizBuilder(string? CourseId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            var vm = new MediaAndQuizBuilderViewModel();
+            var courses = await _mediaQuizService.GetInstructorCoursesAsync(instructorId);
+            vm.Courses = courses
+                .Select(c => new SelectListItem(c.Title, c.CourseId))
+                .ToList();
+
+            var selectedCourseId = string.IsNullOrEmpty(CourseId)
+                ? courses.FirstOrDefault()?.CourseId
+                : CourseId;
+
+            if (!string.IsNullOrEmpty(selectedCourseId))
+            {
+                vm.SelectedCourseId = selectedCourseId;
+                vm.Course = await _mediaQuizService.GetBuilderDataAsync(selectedCourseId, instructorId);
+            }
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddQuiz(QuizFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _mediaQuizService.AddQuizAsync(dto, instructorId);
+                TempData["Success"] = "Quiz added successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateQuiz(QuizFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _mediaQuizService.UpdateQuizAsync(dto, instructorId);
+                TempData["Success"] = "Quiz updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteQuiz(string quizId, string courseId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _mediaQuizService.DeleteQuizAsync(quizId, instructorId);
+                TempData["Success"] = "Quiz deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddQuestion(QuestionFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                NormalizeCorrectOption(dto);
+                await _mediaQuizService.AddQuestionAsync(dto, instructorId);
+                TempData["Success"] = "Question added successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateQuestion(QuestionFormDto dto)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                NormalizeCorrectOption(dto);
+                await _mediaQuizService.UpdateQuestionAsync(dto, instructorId);
+                TempData["Success"] = "Question updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = dto.CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteQuestion(string questionId, string courseId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _mediaQuizService.DeleteQuestionAsync(questionId, instructorId);
+                TempData["Success"] = "Question deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UploadMedia(string CourseId, string LessonId, IFormFile file)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                if (file == null || file.Length == 0)
+                    throw new ArgumentException("Choose a video file first.");
+
+                using var stream = file.OpenReadStream();
+                await _mediaQuizService.AddMediaAsync(LessonId, file.FileName, file.ContentType, file.Length, stream, instructorId);
+                TempData["Success"] = "Media uploaded successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteMedia(string mediaAssetId, string courseId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _mediaQuizService.DeleteMediaAsync(mediaAssetId, instructorId);
+                TempData["Success"] = "Media deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(MediaAndQuizBuilder), new { CourseId = courseId });
+        }
+
+        private static void NormalizeCorrectOption(QuestionFormDto dto)
+        {
+            if (dto.CorrectOptionIndex != null) return;
+            if (string.IsNullOrWhiteSpace(dto.newQCorrect)) return;
+
+            if (int.TryParse(dto.newQCorrect, out var index))
+            {
+                dto.CorrectOptionIndex = index;
+                return;
+            }
+
+            dto.CorrectOptionIndex = dto.newQCorrect.Trim().ToLower() switch
+            {
+                "a" => 0,
+                "b" => 1,
+                "c" => 2,
+                "d" => 3,
+                _ => null
+            };
         }
     }
+        
+
 
     [Authorize(Roles = PlatformRoles.Admin)]
     public class AdminController : Controller

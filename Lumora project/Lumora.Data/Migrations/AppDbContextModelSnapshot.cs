@@ -666,15 +666,26 @@ namespace Lumora.Data.Migrations
                         .HasColumnType("nvarchar(36)")
                         .HasDefaultValueSql("LOWER(CONVERT(nvarchar(36), NEWID()))");
 
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("LessonId")
                         .IsRequired()
                         .HasMaxLength(36)
                         .HasColumnType("nvarchar(36)");
 
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
                     b.Property<string>("ProcessingStatus")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("StorageKey")
                         .IsRequired()
@@ -684,6 +695,9 @@ namespace Lumora.Data.Migrations
                     b.Property<string>("ThumbnailKey")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UploadedAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("MediaAssetId");
 

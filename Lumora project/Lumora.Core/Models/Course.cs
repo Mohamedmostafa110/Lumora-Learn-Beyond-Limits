@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 namespace Lumora.Models
 {
@@ -19,6 +20,7 @@ namespace Lumora.Models
         public ICollection<Section> Sections { get; set; } = new List<Section>();
         public ICollection<Lesson> Lessons { get; set; } = new List<Lesson>();
         public ICollection<Quiz> Quizzes { get; set; } = new List<Quiz>();
+       
         public ICollection<CourseCategory> CourseCategories { get; set; } = new List<CourseCategory>();
         public ICollection<CourseTag> CourseTags { get; set; } = new List<CourseTag>();
         public ICollection<ApprovalEvent> ApprovalEvents { get; set; } = new List<ApprovalEvent>();

@@ -5,6 +5,8 @@ namespace Lumora.Repositories.Interfaces
     public interface IUnitOfWork : IAsyncDisposable, IDisposable
     {
         ICourseRepository Courses { get; }
+        IMediaQuizRepository MediaQuizzes { get; }
+        IEngagementRepository Engagement { get; }
         IEnrollmentRepository Enrollments { get; }
         ICertificateRepository Certificates { get; }
         IOrderRepository Orders { get; }

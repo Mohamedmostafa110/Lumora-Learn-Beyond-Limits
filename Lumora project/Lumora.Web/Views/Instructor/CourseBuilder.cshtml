@@ -1,7 +1,13 @@
-﻿@{
+﻿@model Lumora.Web.ViewModels.CourseBuilderViewModel
+@{
     ViewData["Title"] = "Course Builder";
     Layout = "_InstructorLayout";
+    var hasCourse = !string.IsNullOrEmpty(Model.Course.CourseId);
 }
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css"
+      rel="stylesheet" />
+
+
 <div class="dashboard-wrapper">
     <div class="dashboard-main">
 
@@ -20,234 +26,224 @@
                 </div>
                 <span class="badge badge-gold">CURRICULUM SPEC V4.2</span>
             </div>
-
-            <!-- Section 1: Basic Metadata -->
-            <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
-                <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
-                    1. Masterclass Metadata &amp; Overview
-                </h5>
-
-                <div class="row g-3">
-                    <div class="col-12">
-                        <label for="courseTitle" class="form-label">Masterclass Title</label>
-                        <input type="text" class="form-control" id="courseTitle" value="Cloud Architecture Masterclass: Distributed Systems at Scale" required />
-                    </div>
-
-                    <div class="col-12">
-                        <label for="courseSubtitle" class="form-label">Subtitle / Architectural Scope</label>
-                        <input type="text" class="form-control" id="courseSubtitle" value="High-throughput distributed microservices, event sourcing with Kafka, and multi-region resilience on Azure and AWS." required />
-                    </div>
-
-                    <div class="col-md-4">
-                        <label for="courseCategory" class="form-label">Discipline / Learning Track</label>
-                        <select class="form-select" id="courseCategory">
-                            <option value="cloud" selected>Cloud &amp; Distributed Systems</option>
-                            <option value="dotnet">Enterprise .NET &amp; C#</option>
-                            <option value="ai">AI &amp; LLM Engineering</option>
-                            <option value="security">Cybersecurity &amp; Zero-Trust</option>
-                            <option value="devops">DevOps &amp; SRE</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-4">
-                        <label for="courseLevel" class="form-label">Target Competency Level</label>
-                        <select class="form-select" id="courseLevel">
-                            <option value="advanced" selected>Advanced (Staff / Principal)</option>
-                            <option value="intermediate">Intermediate (Senior Engineer)</option>
-                            <option value="beginner">Foundational</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-4">
-                        <label for="courseLanguage" class="form-label">Primary Instruction Language</label>
-                        <select class="form-select" id="courseLanguage">
-                            <option value="en" selected>English (With Arabic Subtitles)</option>
-
-                        </select>
-                    </div>
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success small">@TempData["Success"]</div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger small">@TempData["Error"]</div>
+            }
+            <form asp-controller="Instructor" asp-action="CourseBuilder" method="post">
+                <input type="hidden" asp-for="Course.CourseId" />
+                <div asp-validation-summary="All"
+                     class="alert alert-danger small"
+                     style="display: none;">
                 </div>
-            </div>
+                <!-- Section 1: Basic Metadata -->
+                <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
+                    <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
+                        1. Masterclass Metadata &amp; Overview
+                    </h5>
 
-            <!-- Section 2: Pricing & Commercial Policy -->
-            <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
-                <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
-                    2. Commercial Pricing Strategy ($USD)
-                </h5>
-
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label for="basePrice" class="form-label">Base Retail Price ($USD)</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white border-lumora-subtle text-lumora-slate">$</span>
-                            <input type="number" class="form-control" id="basePrice" value="249.00" step="1.00" required />
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="Course.Title" class="form-label">Masterclass Title</label>
+                            <input asp-for="Course.Title" class="form-control" />
+                            <span asp-validation-for="Course.Title" class="text-danger small"></span>
                         </div>
-                    </div>
 
-                    <div class="col-md-4">
-                        <label for="discountPrice" class="form-label">Discounted Promotional Price ($USD)</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white border-lumora-subtle text-lumora-slate">$</span>
-                            <input type="number" class="form-control" id="discountPrice" value="189.00" step="1.00" required />
+                        <div class="col-12">
+                            <label asp-for="Course.Description" class="form-label">Description</label>
+                            <textarea asp-for="Course.Description" class="form-control" rows="3"></textarea>
                         </div>
-                    </div>
 
-                    <div class="col-md-4 d-flex align-items-end">
-                        <div class="form-check pb-2">
-                            <input class="form-check-input" type="checkbox" id="couponAllowed" checked />
-                            <label class="form-check-label small text-muted" for="couponAllowed">
-                                Allow Enterprise Platform Promotional Vouchers (e.g. 20% off)
-                            </label>
+                        <div class="col-md-6">
+                            <label asp-for="Course.CategoryIds" class="form-label">Discipline / Learning Track</label>
+                            <select asp-for="Course.CategoryIds"
+                                    asp-items="Model.Categories"
+                                    class="form-select"
+                                    id="categorySelect"
+                                    multiple>
+                            </select>
+                            <span asp-validation-for="Course.CategoryIds" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Course.Difficulty" class="form-label">Target Competency Level</label>
+                            <select asp-for="Course.Difficulty" asp-items="Html.GetEnumSelectList<Difficulty>()" class="form-select"></select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="courseLanguage" class="form-label">Primary Instruction Language</label>
+                            <select class="form-select" id="courseLanguage">
+                                <option value="en" selected>English (With Arabic Subtitles)</option>
+
+                            </select>
                         </div>
                     </div>
                 </div>
-            </div>
 
+                <!-- Section 2: Pricing & Commercial Policy -->
+                <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
+                    <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
+                        2. Commercial Pricing Strategy ($USD)
+                    </h5>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="Course.Price" class="form-label">Base Retail Price ($USD)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-lumora-subtle text-lumora-slate">$</span>
+                                <input asp-for="Course.Price" type="number" step="0.01" class="form-control" />
+                            </div>
+                            <span asp-validation-for="Course.Price" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Course.Discount" class="form-label">Discount Amount ($USD)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-lumora-subtle text-lumora-slate">$</span>
+                                <input asp-for="Course.Discount" step="0.01" class="form-control" />
+                            </div>
+                            <span asp-validation-for="Course.Discount" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-end mb-4">
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Save Draft</button>
+                </div>
+            </form>
             <!-- Section 3: Interactive Syllabus & Curriculum Builder -->
+
             <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
-                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
-                    <div>
-                        <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">3. Curriculum Structure &amp; Syllabus Modules</h5>
-                        <small class="text-muted">Organize sections, lectures, sandbox labs, and graded assessments.</small>
-                    </div>
-                    <button class="btn btn-sm btn-outline-primary" type="button" onclick="LumoraToast('Added new syllabus section container.');">
-                        <i class="bi bi-plus-circle me-1"></i>Add Section
-                    </button>
-                </div>
+                <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
+                    3. Curriculum Structure &amp; Syllabus Modules
+                </h5>
+                @if (!hasCourse)
+                {
+                    <div class="alert alert-info small mb-0">Save the course as a draft first to add sections and lessons.</div>
+                }
+                else
+                {
+                    <form asp-controller="Instructor" asp-action="AddSection" method="post" class="d-flex gap-2 mb-3">
+                        <input type="hidden" name="CourseId" value="@Model.Course.CourseId" />
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="New section title" required />
+                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                            <i class="bi bi-plus-circle me-1"></i>Add Section
+                        </button>
+                    </form>
+                    @foreach (var sec in Model.Course.Sections.OrderBy(s => s.SortOrder))
+                    {
+                        <div class="border border-lumora-subtle rounded-3 p-3 bg-lumora-ivory mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+                                <h6 class="fw-bold text-lumora-midnight mb-0 font-heading">
+                                    Section @sec.SortOrder. @sec.Title
+                                </h6>
 
-                <!-- Section Item 1 -->
-                <div class="border border-lumora-subtle rounded-3 p-3 bg-lumora-ivory mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-grip-vertical text-lumora-slate fs-5 cursor-grab"></i>
-                            <h6 class="fw-bold text-lumora-midnight mb-0 font-heading">
-                                Section 1: Foundations of Resilient Distributed Systems
-                            </h6>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-outline-primary py-0 px-2 small">Edit Title</button>
-                            <button class="btn btn-sm btn-outline-champagne py-0 px-2 small">+ Add Lecture</button>
-                        </div>
-                    </div>
+                                <form asp-action="EditSectionTitle" method="post" class="d-flex gap-2">
+                                    <input type="hidden" name="courseId" value="@Model.Course.CourseId" />
+                                    <input type="hidden" name="sectionId" value="@sec.SectionId" />
+                                    <input type="text" name="title" class="form-control form-control-sm" value="@sec.Title" required />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Edit Title</button>
+                                </form>
+                            </div>
 
-                    <!-- Lessons inside Section 1 -->
-                    <div class="d-flex flex-column gap-2 ps-3">
-                        <div class="p-2 bg-white rounded-2 border-lumora-subtle d-flex justify-content-between align-items-center small">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-camera-video text-lumora-champagne-dark"></i>
-                                <span>1. Welcome &amp; Enterprise Architecture Landscape</span>
-                                <span class="badge badge-gold">Video &bull; 14:20</span>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <a href="media-and-quiz-builder.html" class="btn btn-link btn-sm text-lumora-slate p-0"><i class="bi bi-upload"></i> Media</a>
-                            </div>
-                        </div>
 
-                        <div class="p-2 bg-white rounded-2 border-lumora-subtle d-flex justify-content-between align-items-center small">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-camera-video text-lumora-champagne-dark"></i>
-                                <span>2. The CAP Theorem &amp; PACELC Trade-offs in Practice</span>
-                                <span class="badge badge-gold">Video &bull; 22:45</span>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <a href="media-and-quiz-builder.html" class="btn btn-link btn-sm text-lumora-slate p-0"><i class="bi bi-upload"></i> Media</a>
-                            </div>
-                        </div>
+                            <div class="d-flex flex-column gap-2 ps-3">
+                                @foreach (var lesson in sec.Lessons.OrderBy(l => l.SortOrder))
+                                {
+                                    <div class="p-2 bg-white rounded-2 border-lumora-subtle small">
+                                        <i class="bi bi-camera-video text-lumora-champagne-dark me-1"></i>
+                                        @lesson.SortOrder. @lesson.Title
+                                    </div>
+                                }
 
-                        <div class="p-2 bg-white rounded-2 border-lumora-subtle d-flex justify-content-between align-items-center small">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-ui-checks text-lumora-champagne-dark"></i>
-                                <span>3. Knowledge Check: Distributed Consistency Trade-offs</span>
-                                <span class="badge badge-slate">Graded Quiz</span>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <a href="media-and-quiz-builder.html" class="btn btn-link btn-sm text-lumora-slate p-0"><i class="bi bi-pencil"></i> Questions</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section Item 2 -->
-                <div class="border border-lumora-subtle rounded-3 p-3 bg-lumora-ivory">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-grip-vertical text-lumora-slate fs-5 cursor-grab"></i>
-                            <h6 class="fw-bold text-lumora-midnight mb-0 font-heading">
-                                Section 2: High-Throughput Event-Driven Pipelines (Kafka &amp; Event Sourcing)
-                            </h6>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-outline-primary py-0 px-2 small">Edit Title</button>
-                            <button class="btn btn-sm btn-outline-champagne py-0 px-2 small">+ Add Lecture</button>
-                        </div>
-                    </div>
-
-                    <div class="d-flex flex-column gap-2 ps-3">
-                        <div class="p-2 bg-white rounded-2 border-lumora-subtle d-flex justify-content-between align-items-center small">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-camera-video text-lumora-champagne-dark"></i>
-                                <span>4. Event Sourcing vs CRUD in Financial Distributed Domains</span>
-                                <span class="badge badge-gold">Video &bull; 34:10</span>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <a href="media-and-quiz-builder.html" class="btn btn-link btn-sm text-lumora-slate p-0"><i class="bi bi-upload"></i> Media</a>
+                                @foreach (var quizTitle in sec.QuizTitles)
+                                {
+                                    <div class="p-2 bg-white rounded-2 border-lumora-subtle small">
+                                        <i class="bi bi-ui-checks text-lumora-champagne-dark me-1"></i>
+                                        @quizTitle <span class="badge badge-slate">Graded Quiz</span>
+                                    </div>
+                                }
+                                <form asp-action="AddLesson" method="post" class="d-flex gap-2 mt-1">
+                                    <input type="hidden" name="courseId" value="@Model.Course.CourseId" />
+                                    <input type="hidden" name="sectionId" value="@sec.SectionId" />
+                                    <input type="text" name="title" class="form-control form-control-sm" placeholder="New lecture title" required />
+                                    <button type="submit" class="btn btn-sm btn-outline-champagne text-nowrap">+ Add Lecture</button>
+                                </form>
                             </div>
                         </div>
-                    </div>
-                </div>
+                    }
+                }
             </div>
 
-            <!-- Sticky Bottom Save Bar -->
-            <div class="card p-3 border-lumora-subtle bg-white shadow-md sticky-bottom" style="bottom: 15px;">
-                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                    <div class="small text-muted">
-                        <i class="bi bi-check-circle-fill text-lumora-champagne-dark me-1"></i>All local metadata changes saved to cache.
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-outline-primary btn-sm" onclick="LumoraToast('Draft state saved to database.');">
-                            Save Draft
-                        </button>
-                        <button class="btn btn-cta btn-sm" data-bs-toggle="modal" data-bs-target="#submitApprovalModal">
-                            <i class="bi bi-send-check me-1"></i>Submit for Admin Review
-                        </button>
+            @if (hasCourse)
+            {
+                <!-- Sticky Bottom Save Bar -->
+                <div class="card p-3 border-lumora-subtle bg-white shadow-md sticky-bottom" style="bottom: 15px;">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <div class="small text-muted">Status: <strong>@Model.Course.Status</strong></div>
+                        @if (Model.Course.Status == CourseStatus.Draft)
+                        {
+                            <button type="button" class="btn btn-cta btn-sm" data-bs-toggle="modal" data-bs-target="#submitApprovalModal">
+                                <i class="bi bi-send-check me-1"></i>Submit for Admin Review
+                            </button>
+                        }
                     </div>
                 </div>
-            </div>
+            }
         </main>
 
-        <div class="modal fade" id="submitApprovalModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold text-lumora-midnight font-heading">
-                            Submit Masterclass for Admin Quality Review
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body p-4">
-                        <p class="small text-muted mb-3">
-                            Before submitting to the LUMORA Curriculum Review Board, please verify your curriculum conforms to enterprise standards:
-                        </p>
-                        <ul class="list-unstyled d-flex flex-column gap-2 small text-muted mb-3">
-                            <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>High-definition video (1080p, clear microphone audio)</li>
-                            <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Downloadable production architecture diagrams / ADRs</li>
-                            <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Minimum 1 graded section assessment with rationale explanations</li>
-                            <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Zero copyrighted proprietary code</li>
-                        </ul>
-                        <div class="alert alert-success small mb-0">
-                            <strong>Next Step:</strong> Upon submission, an admin will review syllabus videos and trigger an automated <code>APPROVAL_EVENT</code> log entry.
+        @if (hasCourse)
+        {
+            <div class="modal fade" id="submitApprovalModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fw-bold text-lumora-midnight font-heading">
+                                Submit Masterclass for Admin Quality Review
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-cta btn-sm" onclick="bootstrap.Modal.getInstance(document.getElementById('submitApprovalModal')).hide(); LumoraToast('Masterclass submitted to Admin Approval Queue!');">
-                            Confirm &amp; Dispatch to Queue
-                        </button>
+                        <div class="modal-body p-4">
+                            <p class="small text-muted mb-3">
+                                Before submitting to the LUMORA Curriculum Review Board, please verify your curriculum conforms to enterprise standards:
+                            </p>
+                            <ul class="list-unstyled d-flex flex-column gap-2 small text-muted mb-3">
+                                <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>High-definition video (1080p, clear microphone audio)</li>
+                                <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Downloadable production architecture diagrams / ADRs</li>
+                                <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Minimum 1 graded section assessment with rationale explanations</li>
+                                <li><i class="bi bi-check-circle-fill text-lumora-champagne-dark me-2"></i>Zero copyrighted proprietary code</li>
+                            </ul>
+                            <div class="alert alert-success small mb-0">
+                                <strong>Next Step:</strong> Upon submission, an admin will review syllabus videos and trigger an automated <code>APPROVAL_EVENT</code> log entry.
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                            <form asp-action="SubmitForReview" method="post">
+                                <input type="hidden" name="courseId" value="@Model.Course.CourseId" />
+                                <button type="submit" class="btn btn-cta btn-sm">Confirm &amp; Dispatch to Queue</button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <!-- [MVC LAYOUT: _SubmitModal End] -->
+        }
+        @section Scripts {
+            <script src="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js"></script>
 
-            
+            <script>
+                     new TomSelect("#categorySelect", {
+                            plugins: ['remove_button'],
+                            placeholder: 'Select learning tracks...',
+                            create: false
+                     });
+            </script>
+            <partial name="_ValidationScriptsPartial" />
+        }
+
     </div>
 </div>

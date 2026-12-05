@@ -117,5 +117,12 @@ namespace Lumora.Repositories.Implementations
                 .AsSplitQuery()
                 .ToListAsync();
         }
+
+        public async Task<Course?> GetCourseWithCategoriesAsync(string courseId)
+        {
+            return await _dbSet
+               .Include(c => c.CourseCategories)
+               .FirstOrDefaultAsync(c => c.CourseId == courseId);
+        }
     }
 }

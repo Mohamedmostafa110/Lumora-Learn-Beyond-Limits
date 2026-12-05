@@ -1,4 +1,5 @@
-﻿using Lumora.Data;
+using Lumora.Core.Services.Interfaces;
+using Lumora.Data;
 using Lumora.Data.Identity;
 using Lumora.Identity;
 using Lumora.Infrastructure.Email;
@@ -114,9 +115,12 @@ builder.Services.AddHttpClient<IEmailService, BrevoEmailService>(client =>
     client.BaseAddress = new Uri("https://api.brevo.com/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
-builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();
+builder.Services.AddScoped<ICloudStorageService, CloudinaryStorageService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
+builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
+builder.Services.AddScoped<IMediaQuizService, MediaQuizService>();
+builder.Services.AddScoped<IEngagementService, EngagementService>();
 
 var app = builder.Build();
 
