@@ -1,3 +1,4 @@
+using Lumora.Core.DTOs.Dashboard;
 using Lumora.DTOs.Certificates;
 using Lumora.DTOs.Courses;
 using Lumora.DTOs.Dashboard;
@@ -10,6 +11,7 @@ namespace Lumora.Services.Interfaces
     {
         Task<DashboardDto> GetDashboardAsync();                           // Admin
         Task<StudentDashboardDto> GetStudentDashboardAsync(string studentId); // Student
+        Task<InstructorDashboardDto> GetInstructorDashboardAsync(string instructorId); // Instructor
     }
 
     public interface ICourseCatalogService

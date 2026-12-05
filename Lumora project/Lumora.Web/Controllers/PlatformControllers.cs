@@ -188,10 +188,12 @@ namespace Lumora.Controllers
     public class InstructorController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IDashboardService _dashboard;
 
-        public InstructorController(IUnitOfWork unitOfWork)
+        public InstructorController(IUnitOfWork unitOfWork, IDashboardService dashboard)
         {
             _unitOfWork = unitOfWork;
+            _dashboard = dashboard;
         }
 
         [HttpGet]
@@ -207,8 +209,8 @@ namespace Lumora.Controllers
                 return Forbid();
             }
 
-            var courses = await _unitOfWork.Courses.GetCoursesByInstructorAsync(instructor.InstructorId);
-            return View(courses);
+            var model = await _dashboard.GetInstructorDashboardAsync(instructor.InstructorId);
+            return View(model);
         }
 
         [HttpGet]
