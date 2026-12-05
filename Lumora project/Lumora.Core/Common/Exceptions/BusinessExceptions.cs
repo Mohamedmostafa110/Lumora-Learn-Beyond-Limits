@@ -13,9 +13,9 @@ namespace Lumora.Common.Exceptions
 
     public class CourseNotPublishedException : Exception
     {
-        public int CourseId { get; }
+        public string CourseId { get; }
 
-        public CourseNotPublishedException(int courseId)
+        public CourseNotPublishedException(string courseId)
             : base($"Course #{courseId} is not in Published status and cannot be accessed.")
         {
             CourseId = courseId;

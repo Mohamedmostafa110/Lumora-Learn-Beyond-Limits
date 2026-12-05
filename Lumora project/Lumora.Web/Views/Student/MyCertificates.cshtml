@@ -1,0 +1,47 @@
+﻿```cshtml
+@model List<Lumora.Web.Controllers.StudentCertificateViewModel>
+
+@{
+    ViewData["Title"] = "My Certificates";
+}
+
+<div class="container py-4">
+    <h2 class="mb-4">My Certificates</h2>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            You haven't earned any certificates yet.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var certificate in Model)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                @certificate.CourseTitle
+                            </h5>
+
+                            <p class="text-muted">
+                                Issued on:
+                                @certificate.IssuedAt.ToString("dd MMM yyyy")
+                            </p>
+
+                            <a asp-controller="Student"
+                               asp-action="CertificateDetails"
+                               asp-route-id="@certificate.CertificateId"
+                               class="btn btn-primary">
+                                View Certificate
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+```
