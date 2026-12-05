@@ -124,5 +124,18 @@ namespace Lumora.Repositories.Implementations
                .Include(c => c.CourseCategories)
                .FirstOrDefaultAsync(c => c.CourseId == courseId);
         }
+
+        public async Task<IReadOnlyList<Course>> GetPublishedCoursesForLandingAsync()
+        {
+            return await _dbSet.AsNoTracking()
+                .Where(c => c.Status == CourseStatus.Published)
+                .Include(c => c.Instructor)
+                .Include(c => c.CourseCategories).ThenInclude(cc => cc.Category)
+                .Include(c => c.Lessons)
+                .Include(c => c.Enrollments)
+                .Include(c => c.Reviews)
+                .AsSplitQuery()
+                .ToListAsync();
+        }
     }
 }

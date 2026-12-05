@@ -2,6 +2,7 @@ using Lumora.Core.DTOs.Dashboard;
 using Lumora.DTOs.Certificates;
 using Lumora.DTOs.Courses;
 using Lumora.DTOs.Dashboard;
+using Lumora.DTOs.Home;
 using Lumora.DTOs.Orders;
 using Lumora.DTOs.Quizzes;
 
@@ -18,6 +19,7 @@ namespace Lumora.Services.Interfaces
     {
         Task<IReadOnlyList<CourseCardDto>> GetCatalogCoursesAsync(string? categoryId = null, Difficulty? difficulty = null, string? searchTerm = null);
         Task<CourseDetailDto?> GetCourseDetailsAsync(string courseId);
+        Task<LandingPageDto> GetLandingPageAsync();
     }
 
     public interface ICheckoutService

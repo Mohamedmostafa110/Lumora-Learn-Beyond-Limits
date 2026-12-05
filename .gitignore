@@ -35,3 +35,7 @@ Thumbs.db
 
 # Private Project Memory & Local Specs
 memory.md
+
+# Local / Environment-specific ASP.NET Core settings (keep appsettings.json as clean template)
+appsettings.*.json
+!appsettings.example.json
