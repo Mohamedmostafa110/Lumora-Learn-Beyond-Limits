@@ -108,7 +108,7 @@
                                 Upload raw master video files (.mp4 / .mov) for a specific lesson. Uploads are stored in Cloudinary and delivered through its secure CDN.
                             </p>
 
-                            <form asp-controller="Instructor" asp-action="UploadMedia" method="post" enctype="multipart/form-data">
+                            <form id="uploadMediaForm" asp-controller="Instructor" asp-action="UploadMedia" method="post" enctype="multipart/form-data">
                                 <input type="hidden" name="CourseId" value="@course.CourseId" />
 
                                 <div class="mb-3">
@@ -138,9 +138,27 @@
                                     <div class="small text-muted">Supports MP4, MOV up to 100 MB on the free plan &bull; 1080p recommended</div>
                                 </div>
 
-                                <button type="submit" class="btn btn-cta btn-sm w-100 mb-3" disabled="@(!lessons.Any())">
+                                <button id="uploadMediaBtn" type="submit" class="btn btn-cta btn-sm w-100 mb-3" disabled="@(!lessons.Any())">
                                     <i class="bi bi-cloud-arrow-up me-1"></i>Upload to Media Library
                                 </button>
+
+                                <div id="uploadProgressWrap" class="d-none mb-3 p-3 rounded-3 border border-lumora-subtle bg-light">
+                                    <div class="d-flex justify-content-between align-items-center small mb-2">
+                                        <span id="uploadStatusText" class="fw-semibold text-lumora-midnight">Preparing upload...</span>
+                                        <span id="uploadStatsText" class="text-muted">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 12px;">
+                                        <div id="uploadProgressBar"
+                                             class="progress-bar progress-bar-striped progress-bar-animated"
+                                             role="progressbar"
+                                             style="width: 0%; background-color: #D6B779; color: #14243A;"
+                                             aria-valuenow="0"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100"></div>
+                                    </div>
+                                </div>
+
+                                <div id="uploadErrorBox" class="alert alert-danger small d-none mb-3"></div>
                             </form>
 
                             <!-- Uploaded Asset Telemetry Box -->
@@ -495,10 +513,106 @@
 
         function updateUploadLabel(input) {
             const title = document.getElementById('uploadDropTitle');
+            const errBox = document.getElementById('uploadErrorBox');
+            if (errBox) { errBox.classList.add('d-none'); errBox.textContent = ''; }
+
             if (input.files && input.files.length > 0 && title) {
-                title.textContent = input.files[0].name;
+                const file = input.files[0];
+                const mb = (file.size / (1024 * 1024)).toFixed(1);
+                title.textContent = `${file.name} (${mb} MB)`;
+                if (file.size > 104857600 && errBox) {
+                    errBox.textContent = 'File exceeds the 100 MB Cloudinary limit. Please choose a smaller video.';
+                    errBox.classList.remove('d-none');
+                }
             }
         }
+
+        (function () {
+            const form = document.getElementById('uploadMediaForm');
+            if (!form) return;
+
+            const fileInput = document.getElementById('fileUploadInput');
+            const submitBtn = document.getElementById('uploadMediaBtn');
+            const progressWrap = document.getElementById('uploadProgressWrap');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const statusText = document.getElementById('uploadStatusText');
+            const statsText = document.getElementById('uploadStatsText');
+            const errBox = document.getElementById('uploadErrorBox');
+
+            function formatEta(seconds) {
+                if (!isFinite(seconds) || seconds < 1) return '';
+                if (seconds < 60) return `~${Math.ceil(seconds)}s left`;
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.ceil(seconds % 60);
+                return `~${mins}m ${secs}s left`;
+            }
+
+            form.addEventListener('submit', function (e) {
+                if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+
+                const file = fileInput.files[0];
+                if (file.size > 104857600) {
+                    e.preventDefault();
+                    errBox.textContent = 'Video file exceeds the 100 MB limit.';
+                    errBox.classList.remove('d-none');
+                    return;
+                }
+
+                e.preventDefault();
+                errBox.classList.add('d-none');
+                progressWrap.classList.remove('d-none');
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
+
+                const startedAt = Date.now();
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', form.action, true);
+
+                xhr.upload.addEventListener('progress', function (ev) {
+                    if (!ev.lengthComputable) return;
+                    const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+                    const loadedMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+                    const totalMb = (ev.total / (1024 * 1024)).toFixed(1);
+                    const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
+                    const speed = ev.loaded / elapsedSec;
+                    const eta = speed > 0 ? formatEta((ev.total - ev.loaded) / speed) : '';
+
+                    progressBar.style.width = pct + '%';
+                    progressBar.setAttribute('aria-valuenow', String(pct));
+
+                    if (pct < 100) {
+                        statusText.textContent = 'Uploading to server...';
+                        statsText.textContent = `${pct}% • ${loadedMb} / ${totalMb} MB${eta ? ' • ' + eta : ''}`;
+                    } else {
+                        statusText.textContent = 'Sending chunks to Cloudinary CDN, please wait...';
+                        statsText.textContent = `100% (${totalMb} MB)`;
+                    }
+                });
+
+                xhr.onload = function () {
+                    if (xhr.status >= 200 && xhr.status < 400 && xhr.responseText) {
+                        if (xhr.responseURL) history.replaceState(null, '', xhr.responseURL);
+                        document.open();
+                        document.write(xhr.responseText);
+                        document.close();
+                    } else {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i>Upload to Media Library';
+                        errBox.textContent = 'Upload failed (HTTP ' + xhr.status + '). Please try again.';
+                        errBox.classList.remove('d-none');
+                    }
+                };
+
+                xhr.onerror = function () {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i>Upload to Media Library';
+                    errBox.textContent = 'Connection was reset during upload. Please verify file size (max 100 MB) and try again.';
+                    errBox.classList.remove('d-none');
+                };
+
+                xhr.send(new FormData(form));
+            });
+        })();
 
         function prepareQuestionForm(sectionId, quizId) {
             const sectionSelect = document.getElementById('sectionSelect');

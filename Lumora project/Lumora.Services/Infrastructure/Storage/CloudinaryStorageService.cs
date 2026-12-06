@@ -31,6 +31,8 @@ namespace Lumora.Infrastructure.Storage
             var account = new Account(cloudName, apiKey, apiSecret);
             _cloudinary = new Cloudinary(account);
             _cloudinary.Api.Secure = true;
+            _cloudinary.Api.Timeout = 600_000; // 10 minutes
+            _cloudinary.Api.Client.Timeout = TimeSpan.FromMinutes(10);
         }
 
         public async Task<string> UploadVideoAsync(Stream fileStream, string fileName, string contentType)
@@ -53,7 +55,12 @@ namespace Lumora.Infrastructure.Storage
                 Overwrite = false
             };
 
-            var result = await _cloudinary.UploadAsync(uploadParams);
+            const long chunkThresholdBytes = 10 * 1024 * 1024; // 10 MB
+            const int chunkSizeBytes = 6 * 1024 * 1024;      // 6 MB chunks
+
+            var result = fileStream.CanSeek && fileStream.Length > chunkThresholdBytes
+                ? await _cloudinary.UploadLargeAsync(uploadParams, chunkSizeBytes)
+                : await _cloudinary.UploadAsync(uploadParams);
             if (result.Error is not null)
             {
                 throw new InvalidOperationException($"Cloudinary upload failed: {result.Error.Message}");

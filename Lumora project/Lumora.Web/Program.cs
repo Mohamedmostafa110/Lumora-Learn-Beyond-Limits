@@ -17,12 +17,23 @@ using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
 using Lumora.Services.Services.Implementations;
 using Lumora.Services.Strategies;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 104_857_600; // 100 MB
+});
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 104_857_600; // 100 MB
+});
 
 // 1. Presentation Tier: MVC Controllers & Razor Views
 builder.Services.AddControllersWithViews();

@@ -528,6 +528,8 @@ namespace Lumora.Controllers
         }
 
         [HttpPost]
+        [RequestSizeLimit(104_857_600)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 104_857_600)]
         public async Task<IActionResult> UploadMedia(string CourseId, string LessonId, IFormFile file)
         {
             var instructorId = await GetCurrentInstructorIdAsync();
@@ -537,6 +539,10 @@ namespace Lumora.Controllers
             {
                 if (file == null || file.Length == 0)
                     throw new ArgumentException("Choose a video file first.");
+
+                const long maxCloudinaryVideoBytes = 104_857_600; // 100 MB
+                if (file.Length > maxCloudinaryVideoBytes)
+                    throw new ArgumentException("Video file exceeds the 100 MB limit.");
 
                 using var stream = file.OpenReadStream();
                 await _mediaQuizService.AddMediaAsync(LessonId, file.FileName, file.ContentType, file.Length, stream, instructorId);
