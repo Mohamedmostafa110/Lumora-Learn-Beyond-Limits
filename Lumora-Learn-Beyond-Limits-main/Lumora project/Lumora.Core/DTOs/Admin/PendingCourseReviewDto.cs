@@ -1,4 +1,6 @@
-﻿namespace Lumora.Core.DTOs.Admin;
+﻿using Lumora.Core.DTOs.MediaQuizzes;
+
+namespace Lumora.Core.DTOs.Admin;
 
 public class PendingCourseReviewDto
 {
@@ -12,6 +14,8 @@ public class PendingCourseReviewDto
     public int QuizzesCount { get; set; }
     public string? SampleLessonTitle { get; set; }
     public DateTime SubmittedAt { get; set; }
+    public string? SampleLessonId { get; set; }
+    public LessonVideoDto? SampleVideo { get; set; }
 }
 
 public class HistoricalApprovalEventDto

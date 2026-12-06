@@ -135,15 +135,38 @@
                 <!-- Video Sample Inspector Player -->
                 <div class="p-3 bg-lumora-midnight rounded-3 text-white">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-white-50"><i class="bi bi-camera-video me-1"></i>Sample Audit Lecture: @course.Title</span>
-                        <span class="badge badge-gold">AUDIO/VIDEO PASSED</span>
+                        <span class="small text-white-50">
+                            <i class="bi bi-camera-video me-1"></i>Sample Audit Lecture: @(course.SampleLessonTitle ?? course.Title)
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(course.SampleVideo?.Url))
+                        {
+                            <span class="badge badge-gold">VIDEO READY</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-slate">NO VIDEO UPLOADED</span>
+                        }
                     </div>
-                    <div class="bg-black rounded-2 p-4 text-center">
-                        <i class="bi bi-play-circle-fill text-lumora-champagne display-4 cursor-pointer" onclick="LumoraToast('Playing sample video in quality monitor...');"></i>
-                        <div class="small text-white-50 mt-2">Click to review sample stream at 1080p 60fps</div>
-                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(course.SampleVideo?.Url))
+                    {
+                        <div class="bg-black rounded-2 p-2 text-center">
+                            <video class="w-100 rounded-2" style="max-height: 380px;" controls preload="metadata">
+                                <source src="@course.SampleVideo.Url" type="video/mp4" />
+                                Your browser does not support the video tag.
+                            </video>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="bg-black rounded-2 p-4 text-center">
+                            <i class="bi bi-camera-video-off text-white-50 display-4"></i>
+                            <div class="small text-white-50 mt-2">No sample video asset found for this course's first lesson.</div>
+                        </div>
+                    }
                 </div>
-            </div>
+                </div>
+            
         }
     }
 

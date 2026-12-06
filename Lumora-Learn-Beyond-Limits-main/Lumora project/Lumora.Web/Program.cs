@@ -1,10 +1,11 @@
-﻿using Lumora.Core.Repositories;
+using Lumora.Core.Repositories;
 using Lumora.Core.Repositories.Interfaces;
 using Lumora.Core.Services.Interfaces;
 using Lumora.Data;
 using Lumora.Data.Identity;
 using Lumora.Data.Repositories.Implementations;
 using Lumora.Identity;
+using Lumora.Infrastructure.Email;
 using Lumora.Infrastructure.Payments;
 using Lumora.Infrastructure.Pdf;
 using Lumora.Infrastructure.Storage;
@@ -14,9 +15,12 @@ using Lumora.Services;
 using Lumora.Services.Implementations;
 using Lumora.Services.Interfaces;
 using Lumora.Services.Observers;
+using Lumora.Services.Services.Implementations;
 using Lumora.Services.Strategies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +52,29 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
+
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+{
+    options.TokenLifespan = TimeSpan.FromMinutes(30);
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("ForgotPasswordPolicy", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 5;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync(
+            "Too many password reset requests. Please wait a minute and try again.",
+            cancellationToken);
+    };
+});
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, LumoraClaimsPrincipalFactory>();
 
@@ -81,15 +108,13 @@ builder.Services.AddScoped<ICourseCompletionObserver, CertificateGenerationObser
 builder.Services.AddScoped<ICourseCatalogService, CourseCatalogService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<ICertificateVerificationService, CertificateVerificationService>();
-builder.Services.AddScoped<IDashboardService, DashboardService>();
-
-// 7. Infrastructure Tier: Cloud & External Services
-builder.Services.AddScoped<ICloudStorageService, AzureBlobStorageService>();
-builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
-builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
-
-// 6b. Admin area: Repositories & Services (must be registered BEFORE builder.Build())
 builder.Services.AddScoped<IAdminApprovalService, AdminApprovalService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IStudentPortalService, StudentPortalService>();
+builder.Services.AddScoped<IStudentLearningService, StudentLearningService>();
+builder.Services.AddScoped<IQuizService, QuizService>();
+
+// 6b. Admin area: Repositories & Services
 builder.Services.AddScoped<IAdminDashboardRepository, AdminDashboardRepository>();
 builder.Services.AddScoped<IAdminCourseApprovalRepository, AdminCourseApprovalRepository>();
 builder.Services.AddScoped<IAdminUserManagementRepository, AdminUserManagementRepository>();
@@ -98,6 +123,20 @@ builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IAdminCourseApprovalService, AdminCourseApprovalService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<IAdminTaxonomyCouponService, AdminTaxonomyCouponService>();
+
+// 7. Infrastructure Tier: Cloud & External Services
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(EmailSettings.SectionName));
+builder.Services.AddHttpClient<IEmailService, BrevoEmailService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.brevo.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<ICloudStorageService, CloudinaryStorageService>();
+builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+builder.Services.AddScoped<IPdfCertificateGenerator, PdfCertificateGenerator>();
+builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
+builder.Services.AddScoped<IMediaQuizService, MediaQuizService>();
+builder.Services.AddScoped<IEngagementService, EngagementService>();
 
 var app = builder.Build();
 
@@ -127,6 +166,8 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 
 app.UseRouting();
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

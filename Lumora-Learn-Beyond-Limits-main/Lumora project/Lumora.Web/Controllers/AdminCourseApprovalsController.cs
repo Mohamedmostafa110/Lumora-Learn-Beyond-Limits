@@ -1,10 +1,12 @@
-﻿using System.Security.Claims;
-using Lumora.Common.Constants;
+﻿using Lumora.Common.Constants;
+using Lumora.Core.DTOs.MediaQuizzes;
 using Lumora.Core.Services.Interfaces;
 using Lumora.Models.Enums;
+using Lumora.Services.Services.Implementations;
 using Lumora.Web.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Lumora.Web.Controllers;
 
@@ -12,16 +14,20 @@ namespace Lumora.Web.Controllers;
 public class AdminCourseApprovalsController : Controller
 {
     private readonly IAdminCourseApprovalService _courseApprovalService;
+    private readonly IMediaQuizService _mediaQuizService;
 
-    public AdminCourseApprovalsController(IAdminCourseApprovalService courseApprovalService)
+    public AdminCourseApprovalsController(
+     IAdminCourseApprovalService courseApprovalService,
+     IMediaQuizService mediaQuizService)
     {
         _courseApprovalService = courseApprovalService;
+        _mediaQuizService = mediaQuizService;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index(
-        string? selectedCourseId = null,
-        CancellationToken cancellationToken = default)
+     string? selectedCourseId = null,
+     CancellationToken cancellationToken = default)
     {
         var pendingCourses = await _courseApprovalService.GetApprovalsPageAsync(selectedCourseId, cancellationToken);
         var history = await _courseApprovalService.GetHistoricalEventsAsync(20, cancellationToken);
@@ -101,4 +107,5 @@ public class AdminCourseApprovalsController : Controller
         else
             TempData["Error"] = "Action failed: the course was not found or is no longer pending approval.";
     }
+    
 }

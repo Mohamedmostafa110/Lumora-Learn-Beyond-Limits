@@ -20,6 +20,7 @@ namespace Lumora.Repositories.Implementations
         public async Task<IReadOnlyList<Enrollment>> GetStudentEnrollmentsWithProgressAsync(string studentId)
         {
             return await _context.Enrollments
+                .AsNoTracking()
                 .Where(e => e.StudentId == studentId)
                 .Include(e => e.Course)
                     .ThenInclude(c => c.Lessons)
@@ -30,15 +31,21 @@ namespace Lumora.Repositories.Implementations
                 .ToListAsync();
         }
 
+        // ── Enrollment with lessons progress ────────────────────────────────
         public async Task<Enrollment?> GetEnrollmentWithLessonsProgressAsync(string studentId, string courseId)
         {
             return await _dbSet
                 .Include(e => e.Course)
                     .ThenInclude(c => c.Sections)
                         .ThenInclude(s => s.Lessons)
+                            .ThenInclude(l => l.MediaAssets)
                 .Include(e => e.LessonProgresses)
-                .FirstOrDefaultAsync(e => e.StudentId == studentId && e.CourseId == courseId);
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(e =>
+                    e.StudentId == studentId &&
+                    e.CourseId == courseId);
         }
+
 
         // ── Dashboard queries ──────────────────────────────────────────────
 

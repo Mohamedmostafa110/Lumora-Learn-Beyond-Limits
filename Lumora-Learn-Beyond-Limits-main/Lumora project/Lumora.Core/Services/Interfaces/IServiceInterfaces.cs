@@ -1,8 +1,11 @@
+using Lumora.Core.DTOs.Dashboard;
 using Lumora.DTOs.Certificates;
 using Lumora.DTOs.Courses;
 using Lumora.DTOs.Dashboard;
+using Lumora.DTOs.Home;
 using Lumora.DTOs.Orders;
 using Lumora.DTOs.Quizzes;
+using Lumora.DTOs.Student;
 
 namespace Lumora.Services.Interfaces
 {
@@ -10,12 +13,14 @@ namespace Lumora.Services.Interfaces
     {
         Task<DashboardDto> GetDashboardAsync();                           // Admin
         Task<StudentDashboardDto> GetStudentDashboardAsync(string studentId); // Student
+        Task<InstructorDashboardDto> GetInstructorDashboardAsync(string instructorId); // Instructor
     }
 
     public interface ICourseCatalogService
     {
         Task<IReadOnlyList<CourseCardDto>> GetCatalogCoursesAsync(string? categoryId = null, Difficulty? difficulty = null, string? searchTerm = null);
         Task<CourseDetailDto?> GetCourseDetailsAsync(string courseId);
+        Task<LandingPageDto> GetLandingPageAsync();
     }
 
     public interface ICheckoutService
@@ -25,16 +30,34 @@ namespace Lumora.Services.Interfaces
 
     public interface IStudentLearningService
     {
-        Task<IReadOnlyList<CourseCardDto>> GetEnrolledCoursesAsync(int studentId);
-        Task<string> GetSecureLessonStreamingUrlAsync(int studentId, int lessonId);
-        Task MarkLessonCompleteAsync(int studentId, int lessonId);
-        Task AddLessonBookmarkAsync(int studentId, int lessonId, int positionSeconds);
-        Task AddLessonNoteAsync(int studentId, int lessonId, string content);
+        Task<StudentCoursePlayerDto?> GetCoursePlayerAsync(
+            string studentId,
+            string courseId,
+            string? lessonId = null);
+
+        Task<bool> AddNoteAsync(
+            string studentId,
+            string courseId,
+            string lessonId,
+            string content);
+
+        Task<bool> AddBookmarkAsync(
+            string studentId,
+            string courseId,
+            string lessonId,
+            int position);
+
+        Task<bool> MarkLessonCompleteAsync(
+            string studentId,
+            string courseId,
+            string lessonId);
     }
 
     public interface IQuizService
     {
-        Task<QuizEvaluationResultDto> SubmitQuizAttemptAsync(QuizSubmissionDto submission);
+        Task<QuizEvaluationResultDto> SubmitQuizAttemptAsync(
+            string studentId,
+            QuizSubmissionDto submission);
     }
 
     public interface ICertificateVerificationService
@@ -44,7 +67,9 @@ namespace Lumora.Services.Interfaces
 
     public interface IInstructorService
     {
-        Task<int> CreateCourseDraftAsync(string instructorId, string title, string? description, decimal price, Difficulty difficulty);
+
+        // return the courseId 
+        Task<string> CreateCourseDraftAsync(string instructorId, string title, string? description, decimal price, Difficulty difficulty);
         Task SubmitCourseForApprovalAsync(string courseId, string instructorId);
         Task<IReadOnlyList<CourseCardDto>> GetInstructorCoursesAsync(string instructorId);
     }

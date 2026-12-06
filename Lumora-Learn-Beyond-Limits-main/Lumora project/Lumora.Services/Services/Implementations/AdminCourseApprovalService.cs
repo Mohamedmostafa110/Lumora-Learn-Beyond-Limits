@@ -8,16 +8,32 @@ namespace Lumora.Services;
 public class AdminCourseApprovalService : IAdminCourseApprovalService
 {
     private readonly IAdminCourseApprovalRepository _approvalRepository;
+    private readonly IMediaQuizService _mediaQuizService;
 
-    public AdminCourseApprovalService(IAdminCourseApprovalRepository approvalRepository)
+    public AdminCourseApprovalService(
+        IAdminCourseApprovalRepository approvalRepository,
+        IMediaQuizService mediaQuizService)
     {
         _approvalRepository = approvalRepository;
+        _mediaQuizService = mediaQuizService;
     }
 
-    public Task<IReadOnlyList<PendingCourseReviewDto>> GetApprovalsPageAsync(
+    public async Task<IReadOnlyList<PendingCourseReviewDto>> GetApprovalsPageAsync(
         string? selectedCourseId = null,
         CancellationToken cancellationToken = default)
-        => _approvalRepository.GetPendingCoursesAsync(cancellationToken);
+    {
+        var pendingCourses = await _approvalRepository.GetPendingCoursesAsync(cancellationToken);
+
+        foreach (var course in pendingCourses)
+        {
+            if (!string.IsNullOrWhiteSpace(course.SampleLessonId))
+            {
+                course.SampleVideo = await _mediaQuizService.GetLessonVideoAsync(course.SampleLessonId);
+            }
+        }
+
+        return pendingCourses;
+    }
 
     public Task<IReadOnlyList<HistoricalApprovalEventDto>> GetHistoricalEventsAsync(
         int take = 20,

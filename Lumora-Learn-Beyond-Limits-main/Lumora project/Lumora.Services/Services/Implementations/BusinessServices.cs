@@ -1,6 +1,7 @@
 using Lumora.Common.Exceptions;
 using Lumora.DTOs.Certificates;
 using Lumora.DTOs.Courses;
+using Lumora.DTOs.Home;
 using Lumora.DTOs.Orders;
 using Lumora.Models;
 using Lumora.Repositories.Interfaces;
@@ -67,6 +68,122 @@ namespace Lumora.Services.Implementations
                         SortOrder = l.SortOrder
                     }).ToList()
                 }).ToList()
+            };
+        }
+
+        public async Task<LandingPageDto> GetLandingPageAsync()
+        {
+            // Sequential awaits are required because a single scoped AppDbContext is not thread-safe.
+            var totalStudents = await _unitOfWork.Students.CountAsync();
+            var totalInstructors = await _unitOfWork.Instructors.CountAsync();
+            var totalCertificates = await _unitOfWork.Certificates.CountAsync();
+            var allCertificates = await _unitOfWork.Certificates.GetAllAsync();
+            var allCategories = await _unitOfWork.Categories.GetAllAsync();
+            var publishedCourses = await _unitOfWork.Courses.GetPublishedCoursesForLandingAsync();
+
+            var nonCancelledEnrollments = publishedCourses
+                .SelectMany(c => c.Enrollments)
+                .Where(e => e.Status != EnrollmentStatus.Cancelled)
+                .ToList();
+
+            var completionRate = nonCancelledEnrollments.Count > 0
+                ? Math.Round(nonCancelledEnrollments.Count(e => e.Status == EnrollmentStatus.Completed) * 100.0 / nonCancelledEnrollments.Count, 1)
+                : 0.0;
+
+            var mappedCourses = publishedCourses
+                .Select(c =>
+                {
+                    var activeEnrolls = c.Enrollments.Where(e => e.Status != EnrollmentStatus.Cancelled).ToList();
+                    var courseCompletion = activeEnrolls.Count > 0
+                        ? Math.Round(activeEnrolls.Count(e => e.Status == EnrollmentStatus.Completed) * 100.0 / activeEnrolls.Count, 0)
+                        : 0.0;
+
+                    return new LandingCourseDto
+                    {
+                        CourseId = c.CourseId,
+                        Title = c.Title,
+                        Description = c.Description,
+                        CourseImageUrl = c.CourseImageUrl,
+                        InstructorName = c.Instructor?.FullName ?? "Lumora Instructor",
+                        Difficulty = c.Difficulty,
+                        Price = c.Price,
+                        Discount = c.Discount,
+                        AverageRating = c.Reviews.Count > 0 ? Math.Round(c.Reviews.Average(r => r.Rating), 2) : 0.0,
+                        TotalReviews = c.Reviews.Count,
+                        EnrolledCount = activeEnrolls.Count,
+                        LessonsCount = c.Lessons.Count,
+                        CompletionRatePercent = courseCompletion,
+                        CategoryIds = c.CourseCategories.Select(cc => cc.CategoryId).ToList(),
+                        CategoryNames = c.CourseCategories.Select(cc => cc.Category.Name).ToList()
+                    };
+                })
+                .OrderByDescending(c => c.EnrolledCount)
+                .ThenByDescending(c => c.AverageRating)
+                .ThenByDescending(c => c.LessonsCount)
+                .ToList();
+
+            for (int i = 0; i < mappedCourses.Count && i < 3; i++)
+            {
+                if (mappedCourses[i].EnrolledCount > 0)
+                    mappedCourses[i].IsBestseller = true;
+            }
+
+            var categoryDtos = allCategories
+                .Select(cat => new LandingCategoryDto
+                {
+                    CategoryId = cat.CategoryId,
+                    Name = cat.Name,
+                    PublishedCoursesCount = publishedCourses.Count(c => c.CourseCategories.Any(cc => cc.CategoryId == cat.CategoryId))
+                })
+                .OrderByDescending(c => c.PublishedCoursesCount)
+                .ThenBy(c => c.Name)
+                .ToList();
+
+            var topInstructors = publishedCourses
+                .Where(c => c.Instructor != null)
+                .GroupBy(c => c.InstructorId)
+                .Select(g =>
+                {
+                    var inst = g.First().Instructor;
+                    var instReviews = g.SelectMany(c => c.Reviews).ToList();
+                    var uniqueStudents = g.SelectMany(c => c.Enrollments)
+                        .Where(e => e.Status != EnrollmentStatus.Cancelled)
+                        .Select(e => e.StudentId)
+                        .Distinct()
+                        .Count();
+
+                    return new LandingInstructorDto
+                    {
+                        InstructorId = inst.InstructorId,
+                        FullName = inst.FullName,
+                        PublishedCoursesCount = g.Count(),
+                        TotalStudents = uniqueStudents,
+                        AverageRating = instReviews.Count > 0 ? Math.Round(instReviews.Average(r => r.Rating), 2) : 0.0
+                    };
+                })
+                .OrderByDescending(i => i.TotalStudents)
+                .ThenByDescending(i => i.AverageRating)
+                .Take(4)
+                .ToList();
+
+            var sampleCerts = allCertificates
+                .OrderByDescending(c => c.IssuedAt)
+                .Take(2)
+                .Select(c => c.VerificationId)
+                .ToList();
+
+            return new LandingPageDto
+            {
+                TotalStudents = totalStudents,
+                TotalInstructors = totalInstructors,
+                TotalPublishedCourses = publishedCourses.Count,
+                TotalCertificates = totalCertificates,
+                CompletionRatePercent = completionRate,
+                HeroCourse = mappedCourses.FirstOrDefault(),
+                FeaturedCourses = mappedCourses.Take(9).ToList(),
+                Categories = categoryDtos,
+                TopInstructors = topInstructors,
+                SampleCertificateCodes = sampleCerts
             };
         }
     }

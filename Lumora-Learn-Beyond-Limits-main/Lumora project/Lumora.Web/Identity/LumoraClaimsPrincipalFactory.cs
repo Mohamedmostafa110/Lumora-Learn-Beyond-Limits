@@ -1,7 +1,7 @@
+using System.Security.Claims;
 using Lumora.Data.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using System.Security.Claims;
 
 namespace Lumora.Identity
 {

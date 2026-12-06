@@ -5,7 +5,7 @@
 namespace Lumora.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class test : Migration
+    public partial class Admin_video_feature : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
