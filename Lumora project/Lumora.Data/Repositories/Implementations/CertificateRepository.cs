@@ -28,5 +28,15 @@ namespace Lumora.Repositories.Implementations
                 .OrderByDescending(c => c.IssuedAt)
                 .ToListAsync();
         }
+        public async Task<IReadOnlyList<Certificate>> GetRecentCertificatesAsync(int take = 5)
+        {
+            return await _context.Certificates
+                .Include(c => c.Student)
+                .Include(c => c.Course)
+                .OrderByDescending(c => c.IssuedAt)
+                .Take(take)
+                .AsNoTracking()
+                .ToListAsync();
+        }
     }
 }

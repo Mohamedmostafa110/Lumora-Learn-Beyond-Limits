@@ -120,5 +120,14 @@ namespace Lumora.Repositories.Implementations
                 .AsSplitQuery()
                 .ToListAsync();
         }
+        public async Task<IReadOnlyList<Course>> GetCoursesWithApprovalEventsAsync()
+        {
+            return await _context.Courses
+                .Where(c => c.ApprovalEvents.Any())
+                .Include(c => c.ApprovalEvents)
+                    .ThenInclude(e => e.Admin)
+                .AsNoTracking()
+                .ToListAsync();
+        }
     }
 }

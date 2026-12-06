@@ -130,20 +130,19 @@ namespace Lumora.Controllers
     public class AdminController : Controller
     {
         private readonly IAdminApprovalService _approvalService;
-        private readonly IUnitOfWork _unitOfWork;
+        private readonly IDashboardService _dashboard;
 
-        public AdminController(IAdminApprovalService approvalService, IUnitOfWork unitOfWork)
+        public AdminController(IAdminApprovalService approvalService, IDashboardService dashboard)
         {
             _approvalService = approvalService;
-            _unitOfWork = unitOfWork;
+            _dashboard = dashboard;
         }
 
         [HttpGet]
         public async Task<IActionResult> Dashboard()
         {
-            ViewBag.PendingCourses = await _approvalService.GetPendingApprovalCoursesAsync();
-            ViewBag.TotalOrders = await _unitOfWork.Orders.CountAsync();
-            return View();
+            var model = await _dashboard.GetDashboardAsync();
+            return View(model);   // Views/Admin/Dashboard.cshtml
         }
 
         [HttpPost]

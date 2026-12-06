@@ -10,6 +10,7 @@ namespace Lumora.Repositories.Interfaces
         Task<IReadOnlyList<Course>> GetCoursesByInstructorAsync(string instructorId);
         Task<IReadOnlyList<Course>> GetInstructorCoursesWithDetailsAsync(string instructorId);
         Task<IReadOnlyList<Course>> GetPendingApprovalCoursesAsync();
+        Task<IReadOnlyList<Course>> GetCoursesWithApprovalEventsAsync();
         Task<Course?> GetCourseWithReviewsAsync(string courseId);
 
         // Dashboard queries

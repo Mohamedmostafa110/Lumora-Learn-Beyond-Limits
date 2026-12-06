@@ -18,43 +18,79 @@ namespace Lumora.Services.Implementations
 
         public async Task<DashboardDto> GetDashboardAsync()
         {
-            // ── كل الـ queries بتتعمل بالـ parallel في نفس الوقت ────────────
-            var studentsCountTask     = _unitOfWork.Students.CountAsync();
-            var instructorsCountTask  = _unitOfWork.Instructors.CountAsync();
-            var enrollmentsCountTask  = _unitOfWork.Enrollments.CountAsync();
-            var certificatesCountTask = _unitOfWork.Certificates.CountAsync();
-            var pendingCountTask      = _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.PendingApproval);
-            var publishedCountTask    = _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.Published);
+            var now = DateTime.UtcNow;
+            var monthStart = new DateTime(now.Year, now.Month, 1);
+            var windowStart = monthStart.AddMonths(-6);   // 7 شهور شاملة الحالي
 
-            var recentOrdersTask      = _unitOfWork.Orders.GetRecentOrdersAsync(take: 10);
-            var topCoursesTask        = _unitOfWork.Courses.GetTopCoursesByEnrollmentAsync(take: 5);
-            var recentEnrollmentsTask = _unitOfWork.Enrollments.GetRecentEnrollmentsAsync(take: 10);
-            var monthlyRevenueTask    = _unitOfWork.Orders.GetMonthlyRevenueAsync(months: 6);
-            var totalRevenueTask      = _unitOfWork.Orders.GetTotalRevenueAsync();
+            // كل الـ queries ورا بعض (الـ DbContext مينفعش يتشارك في أكتر من عملية في نفس الوقت)
+            var totalStudents = await _unitOfWork.Students.CountAsync();
+            var totalInstructors = await _unitOfWork.Instructors.CountAsync();
+            var totalAdmins = await _unitOfWork.Admins.CountAsync();
+            var totalCertificates = await _unitOfWork.Certificates.CountAsync();
+            var categoriesCount = await _unitOfWork.Categories.CountAsync();
+            var pendingCount = await _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.PendingApproval);
+            var publishedCount = await _unitOfWork.Courses.CountAsync(c => c.Status == CourseStatus.Published);
 
-            // انتظر كلهم مع بعض (بدل ما نستنى كل واحد لوحده)
-            await Task.WhenAll(
-                studentsCountTask, instructorsCountTask,
-                enrollmentsCountTask, certificatesCountTask,
-                pendingCountTask, publishedCountTask,
-                recentOrdersTask, topCoursesTask,
-                recentEnrollmentsTask, monthlyRevenueTask,
-                totalRevenueTask
-            );
+            var windowStudents = await _unitOfWork.Students.FindAsync(s => s.CreatedAt >= windowStart);
+            var windowCertificates = await _unitOfWork.Certificates.FindAsync(c => c.IssuedAt >= windowStart);
+
+            // ── Chart: آخر 7 شهور ───────────────────────────────────────────────
+            var growth = Enumerable.Range(0, 7)
+                .Select(i => monthStart.AddMonths(-(6 - i)))
+                .Select(start =>
+                {
+                    var end = start.AddMonths(1);
+                    return new PlatformMonthDto
+                    {
+                        Month = start.ToString("MMM"),
+                        NewLearners = windowStudents.Count(s => s.CreatedAt >= start && s.CreatedAt < end),
+                        CertificatesIssued = windowCertificates.Count(c => c.IssuedAt >= start && c.IssuedAt < end)
+                    };
+                })
+                .ToList();
+
+            // ── Audit events: موافقات الكورسات + الشهادات ──────────────────────
+            var coursesWithEvents = await _unitOfWork.Courses.GetCoursesWithApprovalEventsAsync();
+            var recentCertificates = await _unitOfWork.Certificates.GetRecentCertificatesAsync(take: 5);
+
+            static string Short(string id) => (id.Length <= 8 ? id : id[..8]).ToUpperInvariant();
+
+            var approvalEvents = coursesWithEvents.SelectMany(c => c.ApprovalEvents.Select(e => new AuditEventDto
+            {
+                Code = "APV-" + Short(c.CourseId),
+                ActionType = "COURSE_" + e.Decision.ToString().ToUpperInvariant(),
+                Target = c.Title,
+                Actor = e.Admin?.FullName ?? "Admin",
+                Timestamp = e.ReviewedAt
+            }));
+
+            var certificateEvents = recentCertificates.Select(c => new AuditEventDto
+            {
+                Code = c.VerificationId,
+                ActionType = "CERTIFICATE_STAMPED",
+                Target = $"{c.Student.FullName} · {c.Course.Title}",
+                Actor = "Certificate Engine",
+                Timestamp = c.IssuedAt
+            });
+
+            var auditEvents = approvalEvents
+                .Concat(certificateEvents)
+                .OrderByDescending(x => x.Timestamp)
+                .Take(6)
+                .ToList();
 
             return new DashboardDto
             {
-                TotalStudents         = studentsCountTask.Result,
-                TotalInstructors      = instructorsCountTask.Result,
-                TotalEnrollments      = enrollmentsCountTask.Result,
-                CertificatesIssued    = certificatesCountTask.Result,
-                PendingApprovalCount  = pendingCountTask.Result,
-                TotalPublishedCourses = publishedCountTask.Result,
-                TotalRevenue          = totalRevenueTask.Result,
-                RecentOrders          = recentOrdersTask.Result,
-                TopCourses            = topCoursesTask.Result,
-                RecentEnrollments     = recentEnrollmentsTask.Result,
-                MonthlyRevenue        = monthlyRevenueTask.Result,
+                TotalStudents = totalStudents,
+                TotalInstructors = totalInstructors,
+                TotalAdmins = totalAdmins,
+                TotalPublishedCourses = publishedCount,
+                CertificatesIssued = totalCertificates,
+                PendingApprovalCount = pendingCount,
+                CategoriesCount = categoriesCount,
+                NewLearnersThisMonth = windowStudents.Count(s => s.CreatedAt >= monthStart),
+                PlatformGrowth = growth,
+                AuditEvents = auditEvents
             };
         }
         public async Task<StudentDashboardDto> GetStudentDashboardAsync(string studentId)

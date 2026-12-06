@@ -14,6 +14,12 @@ namespace Lumora.DTOs.Dashboard
         public decimal TotalRevenue        { get; set; }
         public int    CertificatesIssued   { get; set; }
         public int    PendingApprovalCount { get; set; }
+        public int TotalAdmins { get; set; }
+        public int NewLearnersThisMonth { get; set; }
+        public int CategoriesCount { get; set; }
+
+        public List<PlatformMonthDto> PlatformGrowth { get; set; } = new();
+        public List<AuditEventDto> AuditEvents { get; set; } = new();
 
         // ── آخر 10 أوردرات ──────────────────────────────────────────────────
         public List<RecentOrderDto>      RecentOrders      { get; set; } = new();
@@ -62,5 +68,21 @@ namespace Lumora.DTOs.Dashboard
         public string  MonthLabel => new DateTime(Year, Month, 1).ToString("MMM yyyy");
         public decimal Revenue    { get; set; }
         public int     OrderCount { get; set; }
+    }
+    public class PlatformMonthDto
+    {
+        public string Month { get; set; } = string.Empty;
+        public int NewLearners { get; set; }
+        public int CertificatesIssued { get; set; }
+    }
+
+    public class AuditEventDto
+    {
+        public string Code { get; set; } = string.Empty;
+        public string ActionType { get; set; } = string.Empty;
+        public string Target { get; set; } = string.Empty;
+        public string Actor { get; set; } = string.Empty;
+        public DateTime? Timestamp { get; set; }
+        public string Status { get; set; } = "COMMITTED";
     }
 }

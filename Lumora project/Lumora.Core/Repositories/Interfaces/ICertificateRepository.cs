@@ -6,5 +6,6 @@ namespace Lumora.Repositories.Interfaces
     {
         Task<Certificate?> GetByVerificationIdAsync(string verificationId);
         Task<IReadOnlyList<Certificate>> GetCertificatesByStudentAsync(string studentId);
+        Task<IReadOnlyList<Certificate>> GetRecentCertificatesAsync(int take = 5);
     }
 }
