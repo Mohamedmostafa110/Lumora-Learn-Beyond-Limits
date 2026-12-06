@@ -42,6 +42,10 @@ public class AdminCourseApprovalRepository : IAdminCourseApprovalRepository
                 SectionsCount = c.Sections.Count,
                 LessonsCount = c.Lessons.Count,
                 QuizzesCount = c.Quizzes.Count,
+                SampleLessonId = c.Lessons
+                    .OrderBy(l => l.SortOrder)
+                    .Select(l => l.LessonId)
+                    .FirstOrDefault(),
                 SampleLessonTitle = c.Lessons
                     .OrderBy(l => l.SortOrder)
                     .Select(l => l.Title)
@@ -70,6 +74,10 @@ public class AdminCourseApprovalRepository : IAdminCourseApprovalRepository
                 SectionsCount = c.Sections.Count,
                 LessonsCount = c.Lessons.Count,
                 QuizzesCount = c.Quizzes.Count,
+                SampleLessonId = c.Lessons
+                    .OrderBy(l => l.SortOrder)
+                    .Select(l => l.LessonId)
+                    .FirstOrDefault(),
                 SampleLessonTitle = c.Lessons
                     .OrderBy(l => l.SortOrder)
                     .Select(l => l.Title)
