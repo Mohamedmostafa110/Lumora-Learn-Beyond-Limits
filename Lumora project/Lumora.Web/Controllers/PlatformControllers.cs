@@ -36,31 +36,161 @@ namespace Lumora.Controllers
             var result = await _verificationService.VerifyCertificateAsync(code);
             return View(result);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> DownloadPdf(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                return BadRequest("Certificate verification code is required.");
+
+            var pdfBytes = await _verificationService.GenerateCertificatePdfAsync(code);
+            if (pdfBytes == null || pdfBytes.Length == 0)
+                return NotFound();
+
+            var safeFileName = $"Lumora-Certificate-{code.Trim()}.pdf";
+            return File(pdfBytes, "application/pdf", safeFileName);
+        }
     }
 
-    [AllowAnonymous]
     public class CatalogController : Controller
     {
         private readonly ICourseCatalogService _catalogService;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public CatalogController(ICourseCatalogService catalogService)
+        public CatalogController(ICourseCatalogService catalogService, IUnitOfWork unitOfWork)
         {
             _catalogService = catalogService;
+            _unitOfWork = unitOfWork;
         }
 
+        private async Task<string?> GetCurrentStudentIdAsync()
+        {
+            if (User.Identity?.IsAuthenticated != true || !User.IsInRole(PlatformRoles.Student))
+                return null;
+
+            var userId = User.GetUserId();
+            if (string.IsNullOrWhiteSpace(userId))
+                return null;
+
+            var student = await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+            return student?.StudentId;
+        }
+
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Index(string? categoryId, Difficulty? difficulty, string? searchTerm)
         {
-            var courses = await _catalogService.GetCatalogCoursesAsync(categoryId, difficulty, searchTerm);
+            var courses = await _catalogService.GetCatalogCoursesAsync(null, difficulty, searchTerm);
+            var categories = await _catalogService.GetCatalogCategoriesAsync();
+
+            ViewBag.Categories = categories;
+            ViewBag.SelectedCategoryId = categoryId;
             return View(courses);
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Details(string id)
         {
-            var course = await _catalogService.GetCourseDetailsAsync(id);
+            var studentId = await GetCurrentStudentIdAsync();
+            var course = await _catalogService.GetCourseDetailsAsync(id, studentId);
             if (course == null) return NotFound();
             return View(course);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = PlatformRoles.Student)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SubmitReview(string courseId, int rating, string? body)
+        {
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
+
+            var (success, message) = await _catalogService.SubmitReviewAsync(studentId, courseId, rating, body);
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        [HttpPost]
+        [Authorize(Roles = PlatformRoles.Student)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VoteReview(string courseId, string reviewId, bool helpful)
+        {
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
+
+            var (success, helpfulCount, notHelpfulCount) = await _catalogService.VoteReviewAsync(studentId, reviewId, helpful);
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            {
+                return Json(new { success, helpfulCount, notHelpfulCount });
+            }
+
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddToCart(string courseId, string? returnUrl)
+        {
+            var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+            if (User.Identity?.IsAuthenticated == true && !User.IsInRole(PlatformRoles.Student))
+            {
+                const string roleMsg = "Shopping cart is only available for student accounts.";
+                if (isAjax) return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = roleMsg });
+                TempData["ErrorMessage"] = roleMsg;
+                return RedirectToAction(nameof(Details), new { id = courseId });
+            }
+
+            var course = string.IsNullOrWhiteSpace(courseId)
+                ? null
+                : await _unitOfWork.Courses.GetByIdAsync(courseId);
+
+            if (course == null || course.Status != CourseStatus.Published)
+            {
+                if (isAjax) return NotFound(new { success = false, message = "Course not found." });
+                TempData["ErrorMessage"] = "Course not found.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId != null && await _unitOfWork.Enrollments.IsStudentEnrolledAsync(studentId, courseId))
+            {
+                const string enrolledMsg = "You are already enrolled in this course.";
+                if (isAjax)
+                    return Json(new { success = false, alreadyEnrolled = true, cartCount = HttpContext.Session.GetCartCount(), message = enrolledMsg });
+
+                TempData["ErrorMessage"] = enrolledMsg;
+                return RedirectToAction(nameof(Details), new { id = courseId });
+            }
+
+            var (added, count) = HttpContext.Session.AddCartCourseId(courseId);
+            var msg = added ? $"'{course.Title}' added to your cart." : $"'{course.Title}' is already in your cart.";
+
+            if (isAjax)
+                return Json(new { success = true, added, cartCount = count, message = msg });
+
+            TempData["SuccessMessage"] = msg;
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return Redirect(returnUrl);
+
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoveFromCart(string courseId, string? returnUrl)
+        {
+            var count = HttpContext.Session.RemoveCartCourseId(courseId);
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Json(new { success = true, cartCount = count });
+
+            TempData["SuccessMessage"] = "Course removed from cart.";
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return Redirect(returnUrl);
+
+            return RedirectToAction("Index", "Checkout");
         }
     }
 
@@ -68,68 +198,115 @@ namespace Lumora.Controllers
     public class CheckoutController : Controller
     {
         private readonly ICheckoutService _checkoutService;
-        private readonly ICourseCatalogService _catalogService;
         private readonly IUnitOfWork _unitOfWork;
 
         public CheckoutController(
             ICheckoutService checkoutService,
-            ICourseCatalogService catalogService,
             IUnitOfWork unitOfWork)
         {
             _checkoutService = checkoutService;
-            _catalogService = catalogService;
             _unitOfWork = unitOfWork;
+        }
+
+        private async Task<string?> GetCurrentStudentIdAsync()
+        {
+            var userId = User.GetUserId();
+            if (string.IsNullOrEmpty(userId))
+                return null;
+
+            var student = await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+            return student?.StudentId;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index(string? courseId)
         {
-            CourseDetailDto? course = null;
-            if (!string.IsNullOrEmpty(courseId))
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
+
+            if (!string.IsNullOrWhiteSpace(courseId))
             {
-                course = await _catalogService.GetCourseDetailsAsync(courseId);
+                HttpContext.Session.AddCartCourseId(courseId);
             }
-            return View(course);
+
+            var cartIds = HttpContext.Session.GetCartCourseIds();
+            var model = await _checkoutService.GetCheckoutPageAsync(studentId, cartIds);
+
+            // Keep only valid un-enrolled courses in the session cart
+            HttpContext.Session.ReplaceCartCourseIds(model.Items.Select(i => i.CourseId));
+
+            if (model.AlreadyEnrolledCourseTitles.Any() && TempData["ErrorMessage"] == null)
+            {
+                TempData["InfoMessage"] = $"Skipped already enrolled course(s): {string.Join(", ", model.AlreadyEnrolledCourseTitles)}.";
+            }
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApplyCoupon(string? couponCode)
+        {
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
+
+            var cartIds = HttpContext.Session.GetCartCourseIds();
+            var checkoutPage = await _checkoutService.GetCheckoutPageAsync(studentId, cartIds);
+            var validIds = checkoutPage.Items.Select(i => i.CourseId).ToList();
+
+            var result = await _checkoutService.ValidateCouponAsync(couponCode ?? string.Empty, validIds);
+            return Json(result);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Process([FromForm] CheckoutRequestDto request)
         {
-            var userId = User.GetUserId();
-            var student = string.IsNullOrEmpty(userId)
-                ? null
-                : await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
 
-            if (student == null)
+            var sessionIds = HttpContext.Session.GetCartCourseIds();
+            if (request.CourseIds == null || !request.CourseIds.Any())
             {
-                return Forbid();
+                request.CourseIds = sessionIds;
             }
 
-            request.StudentId = student.StudentId;
+            request.StudentId = studentId;
+            request.PaymentProvider = "Simulated Card (Test Mode)";
 
             try
             {
                 var summary = await _checkoutService.ProcessCheckoutAsync(request);
-                return RedirectToAction("Confirmation", new { orderId = summary.OrderId });
+                HttpContext.Session.ClearCart();
+                return RedirectToAction(nameof(Confirmation), new { orderId = summary.OrderId });
             }
             catch (DuplicatePurchaseException ex)
             {
                 TempData["ErrorMessage"] = ex.Message;
-                return RedirectToAction("Index", "Catalog");
+                return RedirectToAction(nameof(Index));
             }
             catch (InvalidCouponException ex)
             {
                 TempData["ErrorMessage"] = ex.Message;
-                return RedirectToAction("Index", "Catalog");
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+                return RedirectToAction(nameof(Index));
             }
         }
 
         [HttpGet]
-        public IActionResult Confirmation(string orderId)
+        public async Task<IActionResult> Confirmation(string orderId)
         {
-            ViewBag.OrderId = orderId;
-            return View();
+            var studentId = await GetCurrentStudentIdAsync();
+            if (studentId == null) return Forbid();
+
+            var summary = await _checkoutService.GetOrderConfirmationAsync(orderId, studentId);
+            if (summary == null) return NotFound();
+
+            return View(summary);
         }
     }
 

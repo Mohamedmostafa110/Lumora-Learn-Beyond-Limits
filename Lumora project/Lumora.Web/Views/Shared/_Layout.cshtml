@@ -70,13 +70,17 @@
         <!-- Right Side Utility Controls & Auth -->
         <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
 
-          <!-- Shopping Cart Pill -->
-          <a asp-controller="Checkout" asp-action="Index" class="btn btn-outline-primary position-relative px-3 py-2 text-white border-lumora-subtle" title="Shopping Cart">
-            <i class="bi bi-bag text-lumora-champagne"></i>
-            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-gold">
-              2
-            </span>
-          </a>
+          @if (!User.IsInRole(PlatformRoles.Admin) && !User.IsInRole(PlatformRoles.Instructor))
+          {
+              <!-- Shopping Cart Pill -->
+              var cartCount = Context.Session.GetCartCount();
+              <a asp-controller="Checkout" asp-action="Index" class="btn btn-outline-primary position-relative px-3 py-2 text-white border-lumora-subtle" title="Shopping Cart">
+                <i class="bi bi-bag text-lumora-champagne"></i>
+                <span id="navbarCartBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-gold @(cartCount == 0 ? "d-none" : "")">
+                  @cartCount
+                </span>
+              </a>
+          }
 
           @if (User.Identity?.IsAuthenticated == true)
           {
@@ -130,10 +134,9 @@
             LUMORA is the premier enterprise e-learning platform dedicated to advancing software architecture, cloud distributed systems, and real-world engineering mastery.
           </p>
           <div class="d-flex gap-2">
-            <a href="#" class="btn btn-sm btn-outline-primary text-white border-lumora-subtle" title="LinkedIn"><i class="bi bi-linkedin"></i></a>
-            <a href="#" class="btn btn-sm btn-outline-primary text-white border-lumora-subtle" title="GitHub"><i class="bi bi-github"></i></a>
-            <a href="#" class="btn btn-sm btn-outline-primary text-white border-lumora-subtle" title="X / Twitter"><i class="bi bi-twitter-x"></i></a>
-            <a href="#" class="btn btn-sm btn-outline-primary text-white border-lumora-subtle" title="YouTube"><i class="bi bi-youtube"></i></a>
+            <a href="https://github.com/Mohamedmostafa110/Lumora-Learn-Beyond-Limits" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-white border-lumora-subtle" title="GitHub Repository">
+              <i class="bi bi-github me-1"></i>GitHub
+            </a>
           </div>
         </div>
 
@@ -183,11 +186,13 @@
           &copy; 2026 LUMORA Technologies Inc. All rights reserved. Built for ASP.NET Core MVC integration.
         </div>
         <div class="d-flex gap-3">
-          <a href="#" class="text-muted small">Privacy Policy</a>
+          <a asp-controller="Home" asp-action="Privacy" class="text-muted small">Privacy Policy</a>
           <span class="text-muted">&bull;</span>
-          <a href="#" class="text-muted small">Terms of Service</a>
+          <a asp-controller="Home" asp-action="Terms" class="text-muted small">Terms of Service</a>
           <span class="text-muted">&bull;</span>
-          <a href="#" class="text-muted small">Security &amp; Compliance</a>
+          <a asp-controller="Home" asp-action="HonorCode" class="text-muted small">Honor Code</a>
+          <span class="text-muted">&bull;</span>
+          <a asp-controller="Home" asp-action="Security" class="text-muted small">Security &amp; Compliance</a>
         </div>
       </div>
     </div>

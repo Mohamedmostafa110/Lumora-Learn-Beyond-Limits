@@ -134,16 +134,31 @@
                   </ul>
 
                   <!-- Action Buttons -->
-                  <div class="d-flex flex-column gap-2">
-                    <button class="btn btn-cta w-100 py-2 small" onclick="window.print();">
+                  <div class="d-flex flex-column gap-2 d-print-none">
+                    <a asp-controller="Verification"
+                       asp-action="DownloadPdf"
+                       asp-route-code="@Model.VerificationId"
+                       class="btn btn-cta w-100 py-2 small">
                       <i class="bi bi-file-earmark-pdf me-2"></i>Download Official PDF
+                    </a>
+                    <button type="button" class="btn btn-outline-primary w-100 py-2 small" onclick="window.print();">
+                      <i class="bi bi-printer me-1"></i>Print Certificate
                     </button>
-                    <button class="btn btn-outline-primary w-100 py-2 small" onclick="navigator.clipboard.writeText(window.location.href); LumoraToast('Public verification link copied to clipboard!');">
+                    <button type="button" class="btn btn-outline-primary w-100 py-2 small" onclick="navigator.clipboard.writeText(window.location.href); LumoraToast('Public verification link copied to clipboard!');">
                       <i class="bi bi-link-45deg me-1"></i>Copy Public Link
                     </button>
-                    <button class="btn btn-outline-champagne w-100 py-2 small" onclick="LumoraToast('Added certificate to simulated LinkedIn profile!');">
+                    @{
+                        var linkedInUrl = $"https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME"
+                            + $"&name={Uri.EscapeDataString(Model.CourseTitle ?? "Lumora Certificate")}"
+                            + $"&organizationName={Uri.EscapeDataString("LUMORA Technologies")}"
+                            + $"&issueYear={(Model.IssuedAt?.Year ?? DateTime.UtcNow.Year)}"
+                            + $"&issueMonth={(Model.IssuedAt?.Month ?? DateTime.UtcNow.Month)}"
+                            + $"&certId={Uri.EscapeDataString(Model.VerificationId ?? string.Empty)}"
+                            + $"&certUrl={Uri.EscapeDataString($"{Context.Request.Scheme}://{Context.Request.Host}/Verification?code={Model.VerificationId}")}";
+                    }
+                    <a href="@linkedInUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-champagne w-100 py-2 small">
                       <i class="bi bi-linkedin me-1"></i>Add to LinkedIn Profile
-                    </button>
+                    </a>
                   </div>
                 </div>
               </div>

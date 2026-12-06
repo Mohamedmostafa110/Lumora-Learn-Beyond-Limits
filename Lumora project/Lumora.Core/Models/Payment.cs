@@ -9,7 +9,7 @@ namespace Lumora.Models
         public string PaymentId { get; set; }
         public string ExternalId { get; set; } = null!;
         public decimal Amount { get; set; }
-        public string Currency { get; set; } = "EGP";
+        public string Currency { get; set; } = "USD";
         public PaymentStatus Status { get; set; }
         public DateTime? PaidAt { get; set; }
         public string Provider { get; set; } = null!;

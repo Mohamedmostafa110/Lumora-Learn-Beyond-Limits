@@ -85,6 +85,14 @@
 
                 <li class="sidebar-label">Account</li>
                 <li>
+                    <a asp-controller="Account"
+                       asp-action="ChangePassword"
+                       class="sidebar-link @(currentAction == "ChangePassword" ? "active" : "")">
+                        <i class="bi bi-gear"></i>
+                        <span>Settings &amp; Security</span>
+                    </a>
+                </li>
+                <li>
                     <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="sidebar-link text-danger border-0 bg-transparent w-100 text-start">

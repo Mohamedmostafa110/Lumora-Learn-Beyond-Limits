@@ -105,16 +105,63 @@ namespace Lumora.Infrastructure.Email
             int expiryMinutes = 30,
             CancellationToken cancellationToken = default)
         {
-            var safeName = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(recipientName) ? "Learner" : recipientName);
-            var safeUrl = WebUtility.HtmlEncode(resetUrl);
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: "Reset Your Lumora Password",
+                heading: "Password Reset Request",
+                recipientName: recipientName,
+                introText: "We received a request to reset the password for your Lumora account. Click the button below to choose a new password:",
+                actionLabel: "Reset Password",
+                actionUrl: resetUrl,
+                expiryNote: $"This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.",
+                footerNote: "If you did not request a password reset, you can safely ignore this email—your password has not been changed.");
 
-            var htmlBody = $"""
+            return SendEmailAsync(toEmail, "Reset your Lumora password", htmlBody, recipientName, cancellationToken);
+        }
+
+        public Task<bool> SendEmailConfirmationAsync(
+            string toEmail,
+            string recipientName,
+            string confirmationUrl,
+            CancellationToken cancellationToken = default)
+        {
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: "Confirm Your Lumora Email",
+                heading: "Verify Your Email Address",
+                recipientName: recipientName,
+                introText: "Welcome to LUMORA! Click the button below to verify your email address and confirm ownership of your account:",
+                actionLabel: "Verify Email Address",
+                actionUrl: confirmationUrl,
+                expiryNote: "You can already sign in right away, or verify your email anytime for extra account recovery security.",
+                footerNote: "If you did not create a Lumora account, you can safely ignore this message.");
+
+            return SendEmailAsync(toEmail, "Verify your Lumora email address", htmlBody, recipientName, cancellationToken);
+        }
+
+        private static string BuildBrandedActionEmailHtml(
+            string pageTitle,
+            string heading,
+            string recipientName,
+            string introText,
+            string actionLabel,
+            string actionUrl,
+            string expiryNote,
+            string footerNote)
+        {
+            var safeTitle = WebUtility.HtmlEncode(pageTitle);
+            var safeHeading = WebUtility.HtmlEncode(heading);
+            var safeName = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(recipientName) ? "Learner" : recipientName);
+            var safeIntro = WebUtility.HtmlEncode(introText);
+            var safeLabel = WebUtility.HtmlEncode(actionLabel);
+            var safeUrl = WebUtility.HtmlEncode(actionUrl);
+            var safeFooter = WebUtility.HtmlEncode(footerNote);
+
+            return $"""
                 <!DOCTYPE html>
                 <html lang="en">
                 <head>
                     <meta charset="utf-8" />
                     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                    <title>Reset Your Lumora Password</title>
+                    <title>{safeTitle}</title>
                 </head>
                 <body style="margin:0;padding:0;background-color:#F8F7F4;font-family:'Segoe UI',Arial,sans-serif;color:#0F172A;">
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
@@ -129,20 +176,20 @@ namespace Lumora.Infrastructure.Email
                                     </tr>
                                     <tr>
                                         <td style="padding:32px;">
-                                            <h2 style="margin:0 0 12px 0;font-size:22px;color:#0F172A;">Password Reset Request</h2>
+                                            <h2 style="margin:0 0 12px 0;font-size:22px;color:#0F172A;">{safeHeading}</h2>
                                             <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">
                                                 Hi {safeName},
                                             </p>
                                             <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#334155;">
-                                                We received a request to reset the password for your Lumora account. Click the button below to choose a new password:
+                                                {safeIntro}
                                             </p>
                                             <p style="margin:0 0 24px 0;text-align:center;">
                                                 <a href="{safeUrl}" style="display:inline-block;background-color:#0F172A;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:12px 28px;border-radius:8px;border:1px solid #C59B27;">
-                                                    Reset Password
+                                                    {safeLabel}
                                                 </a>
                                             </p>
                                             <p style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#64748B;">
-                                                This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.
+                                                {expiryNote}
                                             </p>
                                             <p style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#64748B;">
                                                 If the button doesn't work, copy and paste this link into your browser:<br />
@@ -150,7 +197,7 @@ namespace Lumora.Infrastructure.Email
                                             </p>
                                             <hr style="border:none;border-top:1px solid #E2E8F0;margin:24px 0;" />
                                             <p style="margin:0;font-size:12px;line-height:1.5;color:#94A3B8;">
-                                                If you did not request a password reset, you can safely ignore this email—your password has not been changed.
+                                                {safeFooter}
                                             </p>
                                         </td>
                                     </tr>
@@ -161,8 +208,6 @@ namespace Lumora.Infrastructure.Email
                 </body>
                 </html>
                 """;
-
-            return SendEmailAsync(toEmail, "Reset your Lumora password", htmlBody, recipientName, cancellationToken);
         }
 
         private sealed class BrevoSendEmailRequest

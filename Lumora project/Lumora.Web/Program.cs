@@ -35,8 +35,16 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 104_857_600; // 100 MB
 });
 
-// 1. Presentation Tier: MVC Controllers & Razor Views
+// 1. Presentation Tier: MVC Controllers, Razor Views & Session Cart
 builder.Services.AddControllersWithViews();
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.Cookie.Name = "Lumora.Cart";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.IdleTimeout = TimeSpan.FromDays(7);
+});
 
 // 2. Data Access Tier: DbContext & SQL Server (Configured dynamically from appsettings.json)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -177,6 +185,8 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 
 app.UseRouting();
+
+app.UseSession();
 
 app.UseRateLimiter();
 

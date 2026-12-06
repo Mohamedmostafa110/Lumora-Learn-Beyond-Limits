@@ -19,7 +19,11 @@ namespace Lumora.Repositories.Implementations
                 .Where(c => c.Status == CourseStatus.Published)
                 .Include(c => c.Instructor)
                 .Include(c => c.CourseCategories).ThenInclude(cc => cc.Category)
+                .Include(c => c.CourseTags).ThenInclude(ct => ct.Tag)
+                .Include(c => c.Lessons)
+                .Include(c => c.Enrollments)
                 .Include(c => c.Reviews)
+                .AsSplitQuery()
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(categoryId))
@@ -34,8 +38,11 @@ namespace Lumora.Repositories.Implementations
 
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
-                query = query.Where(c => c.Title.Contains(searchTerm) ||
-                                         (c.Description != null && c.Description.Contains(searchTerm)));
+                var term = searchTerm.Trim();
+                query = query.Where(c => c.Title.Contains(term) ||
+                                         (c.Description != null && c.Description.Contains(term)) ||
+                                         c.Instructor.FullName.Contains(term) ||
+                                         c.CourseCategories.Any(cc => cc.Category.Name.Contains(term)));
             }
 
             return await query.ToListAsync();
@@ -45,11 +52,19 @@ namespace Lumora.Repositories.Implementations
         {
             return await _dbSet.AsNoTracking()
                 .Include(c => c.Instructor)
+                .Include(c => c.CourseCategories).ThenInclude(cc => cc.Category)
+                .Include(c => c.CourseTags).ThenInclude(ct => ct.Tag)
+                .Include(c => c.Enrollments)
+                .Include(c => c.Reviews)
+                    .ThenInclude(r => r.Student)
+                .Include(c => c.Reviews)
+                    .ThenInclude(r => r.Votes)
                 .Include(c => c.Sections.OrderBy(s => s.SortOrder))
                     .ThenInclude(s => s.Lessons.OrderBy(l => l.SortOrder))
                         .ThenInclude(l => l.MediaAssets)
                 .Include(c => c.Sections)
                     .ThenInclude(s => s.Quizzes)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(c => c.CourseId == courseId);
         }
 

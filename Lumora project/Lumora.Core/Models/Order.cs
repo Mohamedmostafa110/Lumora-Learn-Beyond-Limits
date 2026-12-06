@@ -8,7 +8,7 @@ namespace Lumora.Models
     {
         public string OrderId { get; set; }
         public decimal TotalAmount { get; set; }
-        public string Currency { get; set; } = "EGP";
+        public string Currency { get; set; } = "USD";
         public OrderStatus Status { get; set; }
         public DateTime CreatedAt { get; set; }
         public string StudentId { get; set; }

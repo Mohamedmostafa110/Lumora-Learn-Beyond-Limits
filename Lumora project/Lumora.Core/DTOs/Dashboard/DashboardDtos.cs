@@ -33,7 +33,7 @@ namespace Lumora.DTOs.Dashboard
         public string   OrderId     { get; set; } = string.Empty;
         public string   StudentName { get; set; } = string.Empty;
         public decimal  TotalAmount { get; set; }
-        public string   Currency    { get; set; } = "EGP";
+        public string   Currency    { get; set; } = "USD";
         public string   Status      { get; set; } = string.Empty;
         public DateTime CreatedAt   { get; set; }
     }

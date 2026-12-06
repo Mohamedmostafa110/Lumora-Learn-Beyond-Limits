@@ -1,21 +1,12 @@
 @model IReadOnlyList<CourseCardDto>
+@using Microsoft.AspNetCore.Html
+@using System.Globalization
 @{
     ViewData["Title"] = "Course Catalog";
     var searchTerm = Context.Request.Query["searchTerm"].ToString();
     var selectedDifficulty = Context.Request.Query["difficulty"].ToString();
-
-    string GetCategorySlug(CourseCardDto c)
-    {
-        var joined = string.Join(" ", c.Categories).ToLowerInvariant() + " " + string.Join(" ", c.Tags).ToLowerInvariant() + " " + c.Title.ToLowerInvariant();
-        var tags = new HashSet<string>();
-        if (joined.Contains("cloud") || joined.Contains("azure") || joined.Contains("aws")) tags.Add("cloud");
-        if (joined.Contains(".net") || joined.Contains("web") || joined.Contains("c#")) tags.Add("dotnet");
-        if (joined.Contains("ai") || joined.Contains("data") || joined.Contains("machine learning") || joined.Contains("python")) tags.Add("ai");
-        if (joined.Contains("security") || joined.Contains("zero-trust")) tags.Add("security");
-        if (joined.Contains("devops") || joined.Contains("docker") || joined.Contains("kubernetes")) tags.Add("devops");
-        if (tags.Count == 0) tags.Add("cloud");
-        return string.Join(" ", tags);
-    }
+    var selectedCategoryId = ViewBag.SelectedCategoryId as string;
+    var categories = ViewBag.Categories as IReadOnlyList<CatalogCategoryFilterDto> ?? Array.Empty<CatalogCategoryFilterDto>();
 
     string GetInitials(string name)
     {
@@ -25,7 +16,24 @@
         return parts[0].Length >= 2 ? parts[0][..2].ToUpperInvariant() : parts[0].ToUpperInvariant();
     }
 
+    string FormatUsd(decimal amount) => amount <= 0 ? "Free" : $"${amount:N0}";
+
+    IHtmlContent RenderStars(double rating)
+    {
+        var fullStars = (int)Math.Floor(rating);
+        var hasHalf = (rating - fullStars) >= 0.25 && (rating - fullStars) < 0.75;
+        if ((rating - fullStars) >= 0.75) fullStars++;
+        var emptyStars = Math.Max(0, 5 - fullStars - (hasHalf ? 1 : 0));
+
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < fullStars && i < 5; i++) sb.Append("<i class=\"bi bi-star-fill\"></i>");
+        if (hasHalf && fullStars < 5) sb.Append("<i class=\"bi bi-star-half\"></i>");
+        for (int i = 0; i < emptyStars; i++) sb.Append("<i class=\"bi bi-star\"></i>");
+        return Html.Raw(sb.ToString());
+    }
+
     var totalCount = Model?.Count ?? 0;
+    var hasSelectedCat = !string.IsNullOrWhiteSpace(selectedCategoryId) && categories.Any(c => c.CategoryId == selectedCategoryId);
 }
 
   <main class="py-5 bg-lumora-ivory">
@@ -64,34 +72,22 @@
               <a asp-controller="Catalog" asp-action="Index" class="btn btn-link btn-sm text-lumora-champagne-dark p-0 text-decoration-none fw-semibold">Reset</a>
             </div>
 
-            <!-- Filter: Category -->
+            <!-- Filter: Category (Dynamic from DB) -->
             <div class="mb-4">
               <label class="form-label fw-bold small text-lumora-midnight">Discipline</label>
               <div class="d-flex flex-column gap-2">
                 <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-all" value="all" checked />
+                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-all" value="all" @(!hasSelectedCat ? "checked" : "") />
                   <label class="form-check-label small" for="cat-all">All Disciplines (@totalCount)</label>
                 </div>
-                <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-cloud" value="cloud" />
-                  <label class="form-check-label small" for="cat-cloud">Cloud &amp; Distributed Systems</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-dotnet" value="dotnet" />
-                  <label class="form-check-label small" for="cat-dotnet">Enterprise .NET &amp; C#</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-ai" value="ai" />
-                  <label class="form-check-label small" for="cat-ai">AI &amp; LLM Engineering</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-sec" value="security" />
-                  <label class="form-check-label small" for="cat-sec">Cybersecurity &amp; Zero-Trust</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-devops" value="devops" />
-                  <label class="form-check-label small" for="cat-devops">DevOps, K8s &amp; SRE</label>
-                </div>
+                @foreach (var cat in categories)
+                {
+                  var isChecked = hasSelectedCat && cat.CategoryId == selectedCategoryId;
+                  <div class="form-check">
+                    <input class="form-check-input catalog-cat-filter" type="checkbox" id="cat-@cat.CategoryId" value="@cat.CategoryId" data-name="@cat.Name" @(isChecked ? "checked" : "") />
+                    <label class="form-check-label small" for="cat-@cat.CategoryId">@cat.Name (@cat.PublishedCoursesCount)</label>
+                  </div>
+                }
               </div>
             </div>
 
@@ -101,34 +97,15 @@
               <div class="d-flex flex-column gap-2">
                 <div class="form-check">
                   <input class="form-check-input catalog-lvl-filter" type="checkbox" id="lvl-adv" value="Advanced" @(string.IsNullOrEmpty(selectedDifficulty) || selectedDifficulty == "Advanced" ? "checked" : "") />
-                  <label class="form-check-label small" for="lvl-adv">Advanced Architect</label>
+                  <label class="form-check-label small" for="lvl-adv">Advanced</label>
                 </div>
                 <div class="form-check">
                   <input class="form-check-input catalog-lvl-filter" type="checkbox" id="lvl-int" value="Intermediate" @(string.IsNullOrEmpty(selectedDifficulty) || selectedDifficulty == "Intermediate" ? "checked" : "") />
-                  <label class="form-check-label small" for="lvl-int">Intermediate Engineer</label>
+                  <label class="form-check-label small" for="lvl-int">Intermediate</label>
                 </div>
                 <div class="form-check">
                   <input class="form-check-input catalog-lvl-filter" type="checkbox" id="lvl-beg" value="Beginner" @(string.IsNullOrEmpty(selectedDifficulty) || selectedDifficulty == "Beginner" ? "checked" : "") />
-                  <label class="form-check-label small" for="lvl-beg">Foundational Practitioner</label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Filter: Duration -->
-            <div class="mb-4">
-              <label class="form-label fw-bold small text-lumora-midnight">Content Duration</label>
-              <div class="d-flex flex-column gap-2">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="dur-1" />
-                  <label class="form-check-label small" for="dur-1">10 - 20 Hours</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="dur-2" checked />
-                  <label class="form-check-label small" for="dur-2">20 - 40 Hours</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="dur-3" checked />
-                  <label class="form-check-label small" for="dur-3">40+ Comprehensive Hours</label>
+                  <label class="form-check-label small" for="lvl-beg">Beginner</label>
                 </div>
               </div>
             </div>
@@ -168,7 +145,7 @@
               <a asp-controller="Catalog" asp-action="Index" class="badge badge-gold text-decoration-none">Search: @searchTerm <i class="bi bi-x ms-1"></i></a>
             }
             <span class="badge badge-navy" id="activeDisciplineBadge">All Disciplines</span>
-            <span class="badge badge-gold">All Levels</span>
+            <span class="badge badge-gold" id="activeLevelBadge">All Levels</span>
             <span class="badge badge-slate" id="activeRatingBadge">All Ratings</span>
             <span class="small text-muted ms-auto">Showing <strong id="visibleCountDisplay">@totalCount</strong> of @totalCount courses</span>
           </div>
@@ -183,20 +160,32 @@
                 var iconClass = icons[idx % icons.Length];
                 idx++;
                 <div class="col-md-6 col-xl-4 catalog-item"
-                     data-category="@GetCategorySlug(course)"
+                     data-category="@string.Join(" ", course.CategoryIds)"
                      data-difficulty="@course.Difficulty"
-                     data-rating="@course.AverageRating.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                     data-price="@course.FinalPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                     data-rating="@course.AverageRating.ToString(CultureInfo.InvariantCulture)"
+                     data-price="@course.FinalPrice.ToString(CultureInfo.InvariantCulture)"
+                     data-enrolled="@course.EnrolledCount"
+                     data-created="@course.CreatedAt.Ticks">
                   <div class="course-card">
                     <div class="course-thumb-wrapper">
-                      <i class="bi @iconClass course-thumb-icon"></i>
+                      @if (!string.IsNullOrWhiteSpace(course.CourseImageUrl))
+                      {
+                        <img src="@course.CourseImageUrl" alt="@course.Title" class="w-100 h-100 object-fit-cover" />
+                      }
+                      else
+                      {
+                        <i class="bi @iconClass course-thumb-icon"></i>
+                      }
                       <span class="course-level-badge">@course.Difficulty</span>
-                      <span class="course-bestseller-badge">BESTSELLER</span>
+                      @if (course.EnrolledCount > 0)
+                      {
+                        <span class="course-bestseller-badge">BESTSELLER</span>
+                      }
                     </div>
                     <div class="card-body d-flex flex-column">
                       <div class="course-meta-tags">
-                        <span><i class="bi bi-clock me-1 text-lumora-champagne-dark"></i>42 Hours</span>
-                        <span><i class="bi bi-collection-play me-1 text-lumora-champagne-dark"></i>Self-Paced</span>
+                        <span><i class="bi bi-collection-play me-1 text-lumora-champagne-dark"></i>@course.LessonsCount Lessons</span>
+                        <span><i class="bi bi-people me-1 text-lumora-champagne-dark"></i>@course.EnrolledCount Students</span>
                       </div>
                       <h3 class="course-title">
                         <a asp-controller="Catalog" asp-action="Details" asp-route-id="@course.CourseId">@course.Title</a>
@@ -207,17 +196,17 @@
                       </div>
                       <div class="d-flex align-items-center justify-content-between mb-3">
                         <div class="rating-stars">
-                          <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-half"></i>
-                          <span class="ms-1 fw-bold text-dark small">@course.AverageRating.ToString("F2")</span>
+                          @RenderStars(course.AverageRating)
+                          <span class="ms-1 fw-bold text-dark small">@course.AverageRating.ToString("F2") (@course.TotalReviews)</span>
                         </div>
                         <span class="badge badge-slate">@(course.Categories.FirstOrDefault() ?? "Engineering")</span>
                       </div>
                       <div class="mt-auto pt-3 border-top border-lumora-subtle d-flex align-items-center justify-content-between">
                         <div class="course-price-wrap">
-                          <span class="price-current">@course.FinalPrice.ToString("C0")</span>
-                          @if (course.Discount > 0)
+                          <span class="price-current">@FormatUsd(course.FinalPrice)</span>
+                          @if (course.Discount > 0 && course.FinalPrice > 0)
                           {
-                            <span class="price-original">@course.Price.ToString("C0")</span>
+                            <span class="price-original">@FormatUsd(course.Price)</span>
                           }
                         </div>
                         <a asp-controller="Catalog" asp-action="Details" asp-route-id="@course.CourseId" class="btn btn-sm btn-primary">View Course</a>
@@ -227,28 +216,19 @@
                 </div>
               }
             }
-            else
-            {
-              <div class="col-12">
-                <div class="card p-5 text-center border-lumora-subtle bg-white">
-                  <i class="bi bi-search display-4 text-lumora-slate mb-3"></i>
-                  <h4 class="fw-bold text-lumora-midnight font-heading">No Courses Matched</h4>
-                  <p class="text-muted small mb-3">Try clearing your search or selecting different filter options.</p>
-                  <a asp-controller="Catalog" asp-action="Index" class="btn btn-cta btn-sm mx-auto">Show All Courses</a>
-                </div>
+            <div class="col-12 @(Model != null && Model.Any() ? "d-none" : "")" id="catalogEmptyState">
+              <div class="card p-5 text-center border-lumora-subtle bg-white">
+                <i class="bi bi-search display-4 text-lumora-slate mb-3"></i>
+                <h4 class="fw-bold text-lumora-midnight font-heading">No Courses Matched</h4>
+                <p class="text-muted small mb-3">Try clearing your search or selecting different filter options.</p>
+                <a asp-controller="Catalog" asp-action="Index" class="btn btn-cta btn-sm mx-auto">Show All Courses</a>
               </div>
-            }
+            </div>
           </div>
 
-          <!-- Pagination -->
-          <nav class="mt-5 d-flex justify-content-center" aria-label="Catalog pagination">
-            <ul class="pagination pagination-sm gap-1">
-              <li class="page-item disabled"><a class="page-link rounded-2" href="#">Previous</a></li>
-              <li class="page-item active"><a class="page-link rounded-2 bg-lumora-midnight border-lumora-midnight" href="#">1</a></li>
-              <li class="page-item"><a class="page-link rounded-2 text-lumora-midnight" href="#">2</a></li>
-              <li class="page-item"><a class="page-link rounded-2 text-lumora-midnight" href="#">3</a></li>
-              <li class="page-item"><a class="page-link rounded-2 text-lumora-midnight" href="#">Next</a></li>
-            </ul>
+          <!-- Dynamic Pagination -->
+          <nav class="mt-5 d-flex justify-content-center d-none" id="catalogPaginationNav" aria-label="Catalog pagination">
+            <ul class="pagination pagination-sm gap-1" id="catalogPaginationList"></ul>
           </nav>
         </div>
       </div>
@@ -265,16 +245,43 @@
       const sortSelect = document.getElementById('sortSelect');
       const grid = document.getElementById('catalogGrid');
       const visibleDisplay = document.getElementById('visibleCountDisplay');
+      const emptyState = document.getElementById('catalogEmptyState');
+      const paginationNav = document.getElementById('catalogPaginationNav');
+      const paginationList = document.getElementById('catalogPaginationList');
+      const activeDisciplineBadge = document.getElementById('activeDisciplineBadge');
+      const activeLevelBadge = document.getElementById('activeLevelBadge');
+      const activeRatingBadge = document.getElementById('activeRatingBadge');
 
-      function applyCatalogFilters() {
+      const pageSize = 9;
+      let currentPage = 1;
+
+      function getFilteredItems() {
         const selectedCats = Array.from(catCheckboxes).filter(cb => cb.checked).map(cb => cb.value);
         const useAllCats = catAll.checked || selectedCats.length === 0;
         const selectedLvls = Array.from(lvlCheckboxes).filter(cb => cb.checked).map(cb => cb.value);
         const minRating = parseFloat(document.querySelector('.catalog-rating-filter:checked')?.value || '0');
 
-        let visibleCount = 0;
-        document.querySelectorAll('.catalog-item').forEach(item => {
-          const itemCats = (item.dataset.category || '').split(' ');
+        if (activeDisciplineBadge) {
+          if (useAllCats) {
+            activeDisciplineBadge.textContent = 'All Disciplines';
+          } else {
+            const names = Array.from(catCheckboxes).filter(cb => cb.checked).map(cb => cb.dataset.name);
+            activeDisciplineBadge.textContent = names.join(', ');
+          }
+        }
+        if (activeLevelBadge) {
+          activeLevelBadge.textContent = selectedLvls.length === 3 || selectedLvls.length === 0
+            ? 'All Levels'
+            : selectedLvls.join(', ');
+        }
+        if (activeRatingBadge) {
+          activeRatingBadge.textContent = minRating > 0 ? `${minRating}+ Stars` : 'All Ratings';
+        }
+
+        const allItems = Array.from(document.querySelectorAll('.catalog-item'));
+        const matched = [];
+        allItems.forEach(item => {
+          const itemCats = (item.dataset.category || '').split(' ').filter(Boolean);
           const itemDiff = item.dataset.difficulty || '';
           const itemRating = parseFloat(item.dataset.rating || '0');
 
@@ -283,31 +290,82 @@
           const ratingMatch = itemRating >= minRating;
 
           if (catMatch && lvlMatch && ratingMatch) {
-            item.style.display = 'block';
-            visibleCount++;
+            matched.push(item);
           } else {
             item.style.display = 'none';
           }
         });
+        return matched;
+      }
 
-        if (visibleDisplay) visibleDisplay.textContent = visibleCount;
+      function renderPagination(totalPages) {
+        if (!paginationNav || !paginationList) return;
+        paginationList.innerHTML = '';
+        if (totalPages <= 1) {
+          paginationNav.classList.add('d-none');
+          return;
+        }
+        paginationNav.classList.remove('d-none');
+
+        const addPageItem = (label, page, disabled, active) => {
+          const li = document.createElement('li');
+          li.className = `page-item ${disabled ? 'disabled' : ''} ${active ? 'active' : ''}`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `page-link rounded-2 ${active ? 'bg-lumora-midnight border-lumora-midnight text-white' : 'text-lumora-midnight'}`;
+          btn.textContent = label;
+          if (!disabled && !active) {
+            btn.addEventListener('click', () => {
+              currentPage = page;
+              applyCatalogFilters(false);
+              grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+          }
+          li.appendChild(btn);
+          paginationList.appendChild(li);
+        };
+
+        addPageItem('Previous', currentPage - 1, currentPage === 1, false);
+        for (let p = 1; p <= totalPages; p++) {
+          addPageItem(String(p), p, false, p === currentPage);
+        }
+        addPageItem('Next', currentPage + 1, currentPage === totalPages, false);
+      }
+
+      function applyCatalogFilters(resetPage = true) {
+        if (resetPage) currentPage = 1;
+        const matched = getFilteredItems();
+        const totalMatched = matched.length;
+        const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const start = (currentPage - 1) * pageSize;
+        const end = start + pageSize;
+
+        matched.forEach((item, index) => {
+          item.style.display = (index >= start && index < end) ? 'block' : 'none';
+        });
+
+        if (visibleDisplay) visibleDisplay.textContent = totalMatched;
+        if (emptyState) emptyState.classList.toggle('d-none', totalMatched > 0);
+        renderPagination(totalPages);
       }
 
       catAll.addEventListener('change', function () {
         if (this.checked) catCheckboxes.forEach(cb => cb.checked = false);
-        applyCatalogFilters();
+        applyCatalogFilters(true);
       });
 
       catCheckboxes.forEach(cb => {
         cb.addEventListener('change', function () {
           if (this.checked) catAll.checked = false;
           if (!Array.from(catCheckboxes).some(c => c.checked)) catAll.checked = true;
-          applyCatalogFilters();
+          applyCatalogFilters(true);
         });
       });
 
-      lvlCheckboxes.forEach(cb => cb.addEventListener('change', applyCatalogFilters));
-      ratingRadios.forEach(r => r.addEventListener('change', applyCatalogFilters));
+      lvlCheckboxes.forEach(cb => cb.addEventListener('change', () => applyCatalogFilters(true)));
+      ratingRadios.forEach(r => r.addEventListener('change', () => applyCatalogFilters(true)));
 
       if (sortSelect && grid) {
         sortSelect.addEventListener('change', function () {
@@ -316,11 +374,16 @@
             if (this.value === 'rating') return parseFloat(b.dataset.rating) - parseFloat(a.dataset.rating);
             if (this.value === 'price-asc') return parseFloat(a.dataset.price) - parseFloat(b.dataset.price);
             if (this.value === 'price-desc') return parseFloat(b.dataset.price) - parseFloat(a.dataset.price);
-            return 0;
+            if (this.value === 'newest') return Number(b.dataset.created) - Number(a.dataset.created);
+            return Number(b.dataset.enrolled) - Number(a.dataset.enrolled);
           });
           items.forEach(it => grid.appendChild(it));
+          if (emptyState) grid.appendChild(emptyState);
+          applyCatalogFilters(true);
         });
       }
+
+      applyCatalogFilters(true);
     });
   </script>
 }

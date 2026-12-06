@@ -19,13 +19,19 @@ namespace Lumora.Services.Interfaces
     public interface ICourseCatalogService
     {
         Task<IReadOnlyList<CourseCardDto>> GetCatalogCoursesAsync(string? categoryId = null, Difficulty? difficulty = null, string? searchTerm = null);
-        Task<CourseDetailDto?> GetCourseDetailsAsync(string courseId);
+        Task<IReadOnlyList<CatalogCategoryFilterDto>> GetCatalogCategoriesAsync();
+        Task<CourseDetailDto?> GetCourseDetailsAsync(string courseId, string? currentStudentId = null);
+        Task<(bool Success, string Message)> SubmitReviewAsync(string studentId, string courseId, int rating, string? body);
+        Task<(bool Success, int HelpfulCount, int NotHelpfulCount)> VoteReviewAsync(string studentId, string reviewId, bool helpful);
         Task<LandingPageDto> GetLandingPageAsync();
     }
 
     public interface ICheckoutService
     {
+        Task<CheckoutPageDto> GetCheckoutPageAsync(string studentId, IReadOnlyList<string> courseIds);
+        Task<CouponValidationResultDto> ValidateCouponAsync(string couponCode, IReadOnlyList<string> courseIds);
         Task<OrderSummaryDto> ProcessCheckoutAsync(CheckoutRequestDto request);
+        Task<OrderSummaryDto?> GetOrderConfirmationAsync(string orderId, string studentId);
     }
 
     public interface IStudentLearningService
@@ -63,6 +69,7 @@ namespace Lumora.Services.Interfaces
     public interface ICertificateVerificationService
     {
         Task<CertificateVerificationResultDto> VerifyCertificateAsync(string verificationId);
+        Task<byte[]?> GenerateCertificatePdfAsync(string verificationId);
     }
 
     public interface IInstructorService

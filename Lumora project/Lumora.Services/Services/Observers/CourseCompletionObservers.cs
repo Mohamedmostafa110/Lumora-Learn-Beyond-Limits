@@ -35,7 +35,7 @@ namespace Lumora.Services.Observers
                 StudentId = studentId,
                 CourseId = courseId,
                 VerificationId = verificationId,
-                PdfReference = $"certificates/{verificationId}.pdf",
+                PdfReference = $"/Verification/DownloadPdf?code={verificationId}",
                 IssuedAt = DateTime.UtcNow
             };
 

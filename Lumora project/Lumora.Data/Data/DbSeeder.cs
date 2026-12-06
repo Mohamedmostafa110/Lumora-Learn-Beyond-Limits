@@ -93,11 +93,12 @@ namespace Lumora.Data
             // 4. COUPONS (6)
             // ══════════════════════════════════════
             var coupon1 = new Coupon { Code = "LUMORA20",  DiscountType = DiscountType.Percentage,  DiscountValue = 20m,  ValidFrom = now.AddDays(-60), ValidTo = now.AddDays(60),  Status = CouponStatus.Active };
-            var coupon2 = new Coupon { Code = "FLAT100",   DiscountType = DiscountType.FixedAmount, DiscountValue = 100m, ValidFrom = now.AddDays(-45), ValidTo = now.AddDays(30),  Status = CouponStatus.Active };
+            var coupon2 = new Coupon { Code = "FLAT100",   DiscountType = DiscountType.FixedAmount, DiscountValue = 100m, ValidFrom = now.AddDays(-45), ValidTo = now.AddDays(365), Status = CouponStatus.Active };
             var coupon3 = new Coupon { Code = "WELCOME50", DiscountType = DiscountType.Percentage,  DiscountValue = 50m,  ValidFrom = now.AddDays(-20), ValidTo = now.AddDays(45),  Status = CouponStatus.Active };
             var coupon4 = new Coupon { Code = "DEV150",    DiscountType = DiscountType.FixedAmount, DiscountValue = 150m, ValidFrom = now.AddDays(-15), ValidTo = now.AddDays(25),  Status = CouponStatus.Active };
             var coupon5 = new Coupon { Code = "SUMMER25",  DiscountType = DiscountType.Percentage,  DiscountValue = 25m,  ValidFrom = now.AddDays(-90), ValidTo = now.AddDays(-10), Status = CouponStatus.Expired };
             var coupon6 = new Coupon { Code = "VIP90",     DiscountType = DiscountType.Percentage,  DiscountValue = 90m,  ValidFrom = now.AddDays(-30), ValidTo = now.AddDays(30),  Status = CouponStatus.Disabled };
+            var coupon7 = new Coupon { Code = "LUMORA100", DiscountType = DiscountType.Percentage,  DiscountValue = 80m,  ValidFrom = now.AddDays(-1),  ValidTo = now.AddDays(21),  Status = CouponStatus.Active };
 
             // ══════════════════════════════════════
             // 5. COURSES (12) + SECTIONS & LESSONS
@@ -945,6 +946,7 @@ namespace Lumora.Data
             await uow.Coupons.AddAsync(coupon4);
             await uow.Coupons.AddAsync(coupon5);
             await uow.Coupons.AddAsync(coupon6);
+            await uow.Coupons.AddAsync(coupon7);
 
             await uow.CompleteAsync();
         }

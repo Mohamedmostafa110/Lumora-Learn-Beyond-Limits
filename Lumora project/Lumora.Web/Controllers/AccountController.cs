@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace Lumora.Controllers
 {
-    [AllowAnonymous]
     public class AccountController : Controller
     {
         private const int ResetTokenExpiryMinutes = 30;
@@ -37,6 +36,7 @@ namespace Lumora.Controllers
             _logger = logger;
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Login(string? returnUrl = null)
         {
@@ -53,6 +53,7 @@ namespace Lumora.Controllers
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
@@ -102,6 +103,7 @@ namespace Lumora.Controllers
             return View(model);
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public IActionResult Register(string? role = "Student")
         {
@@ -109,6 +111,7 @@ namespace Lumora.Controllers
             return View(new RegisterViewModel { Role = normalizedRole });
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterViewModel model)
@@ -175,16 +178,146 @@ namespace Lumora.Controllers
             }
 
             _logger.LogInformation("New user registered: {Email} with role {Role}.", email, assignedRole);
-            TempData["SuccessMessage"] = "Your account has been created successfully! Please sign in.";
+
+            var confirmationSent = await TrySendConfirmationEmailAsync(user);
+            TempData["SuccessMessage"] = confirmationSent
+                ? "Your account has been created! Please sign in. We also sent an optional verification email to your inbox."
+                : "Your account has been created successfully! Please sign in.";
+
             return RedirectToAction(nameof(Login));
         }
 
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> ConfirmEmail(string? userId, string? token)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+            {
+                TempData["ErrorMessage"] = "Invalid email verification link.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            var user = await _userManager.FindByIdAsync(userId.Trim());
+            if (user == null || !TryDecodeToken(token, out var decodedToken))
+            {
+                TempData["ErrorMessage"] = "This email verification link is invalid or has expired.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            if (user.EmailConfirmed)
+            {
+                TempData["SuccessMessage"] = "Your email address is already verified.";
+                return User.Identity?.IsAuthenticated == true
+                    ? RedirectToAction(nameof(ChangePassword))
+                    : RedirectToAction(nameof(Login));
+            }
+
+            var result = await _userManager.ConfirmEmailAsync(user, decodedToken);
+            if (!result.Succeeded)
+            {
+                TempData["ErrorMessage"] = "This email verification link is invalid or has expired.";
+                return User.Identity?.IsAuthenticated == true
+                    ? RedirectToAction(nameof(ChangePassword))
+                    : RedirectToAction(nameof(Login));
+            }
+
+            var verifiedAt = DateTime.UtcNow;
+            user.EmailVerifiedAt ??= verifiedAt;
+            await _userManager.UpdateAsync(user);
+            await SyncDomainEmailVerifiedAsync(user.Id, verifiedAt);
+
+            _logger.LogInformation("Email verified for user {Email}.", user.Email);
+            TempData["SuccessMessage"] = "Your email address has been verified successfully!";
+
+            return User.Identity?.IsAuthenticated == true
+                ? RedirectToAction(nameof(ChangePassword))
+                : RedirectToAction(nameof(Login));
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("ForgotPasswordPolicy")]
+        public async Task<IActionResult> ResendConfirmation()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
+
+            if (user.EmailConfirmed)
+            {
+                TempData["SuccessMessage"] = "Your email address is already verified.";
+                return RedirectToAction(nameof(ChangePassword));
+            }
+
+            if (!_emailService.IsConfigured)
+            {
+                TempData["ErrorMessage"] = "Email service is not configured right now.";
+                return RedirectToAction(nameof(ChangePassword));
+            }
+
+            var sent = await TrySendConfirmationEmailAsync(user);
+            TempData[sent ? "SuccessMessage" : "ErrorMessage"] = sent
+                ? $"A verification link has been sent to {user.Email}."
+                : "Could not send verification email right now. Please try again later.";
+
+            return RedirectToAction(nameof(ChangePassword));
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> ChangePassword()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
+
+            ViewBag.Email = user.Email;
+            ViewBag.EmailConfirmed = user.EmailConfirmed;
+            ViewBag.EmailServiceConfigured = _emailService.IsConfigured;
+            return View(new ChangePasswordViewModel());
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
+
+            ViewBag.Email = user.Email;
+            ViewBag.EmailConfirmed = user.EmailConfirmed;
+            ViewBag.EmailServiceConfigured = _emailService.IsConfigured;
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                return View(model);
+            }
+
+            await _signInManager.RefreshSignInAsync(user);
+            _logger.LogInformation("Password changed for user {Email}.", user.Email);
+            TempData["SuccessMessage"] = "Your password has been updated successfully.";
+            return RedirectToAction(nameof(ChangePassword));
+        }
+
+        [AllowAnonymous]
         [HttpGet]
         public IActionResult ForgotPassword()
         {
             return View(new ForgotPasswordViewModel());
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting("ForgotPasswordPolicy")]
@@ -232,6 +365,7 @@ namespace Lumora.Controllers
             return View(model);
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> ResetPassword(string? email, string? token)
         {
@@ -245,7 +379,7 @@ namespace Lumora.Controllers
             var user = await _userManager.FindByEmailAsync(normalizedEmail);
             var isValidToken = user != null
                 && user.AccountStatus != AccountStatus.Suspended
-                && TryDecodeResetToken(token, out var decodedToken)
+                && TryDecodeToken(token, out var decodedToken)
                 && await _userManager.VerifyUserTokenAsync(
                     user,
                     _userManager.Options.Tokens.PasswordResetTokenProvider,
@@ -264,6 +398,7 @@ namespace Lumora.Controllers
             });
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
@@ -286,7 +421,7 @@ namespace Lumora.Controllers
                 return View(model);
             }
 
-            if (!TryDecodeResetToken(model.Token, out var decodedToken))
+            if (!TryDecodeToken(model.Token, out var decodedToken))
             {
                 ViewBag.InvalidToken = true;
                 ModelState.AddModelError(string.Empty, "This password reset link is invalid or has expired. Please request a new one.");
@@ -318,6 +453,7 @@ namespace Lumora.Controllers
             return View(model);
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
@@ -327,6 +463,7 @@ namespace Lumora.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public IActionResult AccessDenied(string? returnUrl = null)
         {
@@ -390,7 +527,64 @@ namespace Lumora.Controllers
             return RedirectToAction("Dashboard", "Student");
         }
 
-        private static bool TryDecodeResetToken(string encodedToken, out string decodedToken)
+        private async Task<bool> TrySendConfirmationEmailAsync(ApplicationUser user)
+        {
+            if (!_emailService.IsConfigured || string.IsNullOrWhiteSpace(user.Email))
+                return false;
+
+            try
+            {
+                var rawToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+                var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+                var confirmUrl = Url.Action(
+                    nameof(ConfirmEmail),
+                    "Account",
+                    new { userId = user.Id, token = encodedToken },
+                    Request.Scheme);
+
+                if (string.IsNullOrWhiteSpace(confirmUrl))
+                    return false;
+
+                return await _emailService.SendEmailConfirmationAsync(
+                    user.Email,
+                    user.FullName,
+                    confirmUrl,
+                    HttpContext.RequestAborted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Flexible email confirmation failed for {Email}; continuing normally.", user.Email);
+                return false;
+            }
+        }
+
+        private async Task SyncDomainEmailVerifiedAsync(string userId, DateTime verifiedAt)
+        {
+            var student = await _unitOfWork.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+            if (student != null)
+            {
+                student.EmailVerifiedAt ??= verifiedAt;
+                _unitOfWork.Students.Update(student);
+            }
+
+            var instructor = await _unitOfWork.Instructors.FirstOrDefaultAsync(i => i.UserId == userId);
+            if (instructor != null)
+            {
+                instructor.EmailVerifiedAt ??= verifiedAt;
+                _unitOfWork.Instructors.Update(instructor);
+            }
+
+            var admin = await _unitOfWork.Admins.FirstOrDefaultAsync(a => a.UserId == userId);
+            if (admin != null)
+            {
+                admin.EmailVerifiedAt ??= verifiedAt;
+                _unitOfWork.Admins.Update(admin);
+            }
+
+            await _unitOfWork.CompleteAsync();
+        }
+
+        private static bool TryDecodeToken(string encodedToken, out string decodedToken)
         {
             try
             {

@@ -1,42 +1,80 @@
+@model OrderSummaryDto
+@using System.Globalization
 @{
     ViewData["Title"] = "Order Confirmed";
-    var orderId = ViewBag.OrderId ?? 101;
 }
 
 <div class="py-5 bg-lumora-ivory">
     <div class="container px-lg-5 text-center">
-        <div class="max-w-600 mx-auto py-5" style="max-width: 600px;">
+        <div class="max-w-600 mx-auto py-5" style="max-width: 640px;">
             <div class="trust-icon-box bg-white text-lumora-champagne-dark rounded-circle mx-auto mb-4 shadow-sm" style="width: 80px; height: 80px; font-size: 2.5rem; display: flex; align-items: center; justify-content: center;">
                 <i class="bi bi-check-circle-fill"></i>
             </div>
 
             <h1 class="display-6 fw-bold text-lumora-midnight font-heading mb-2">Enrollment Confirmed!</h1>
             <p class="lead text-muted mb-4">
-                Thank you for investing in your engineering growth. Your transaction was processed securely.
+                Your simulated test enrollment succeeded and your courses are ready immediately.
             </p>
 
             <div class="card p-4 border-lumora-subtle bg-white text-start mb-4 shadow-sm">
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
                     <span class="text-muted small">ORDER REFERENCE</span>
-                    <strong class="font-monospace text-lumora-midnight">#ORD-@orderId-2026</strong>
+                    <strong class="font-monospace text-lumora-midnight">#@Model.OrderId</strong>
                 </div>
+
+                @if (Model.CourseTitles.Any())
+                {
+                    <div class="mb-3 pb-2 border-bottom border-lumora-subtle">
+                        <div class="small text-muted mb-1">Enrolled Courses:</div>
+                        <ul class="list-unstyled mb-0 small fw-semibold text-lumora-midnight">
+                            @foreach (var title in Model.CourseTitles)
+                            {
+                                <li><i class="bi bi-check2-circle text-lumora-champagne-dark me-1"></i>@title</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
                 <div class="d-flex justify-content-between align-items-center mb-2 small">
-                    <span class="text-muted">Payment Provider:</span>
-                    <span class="fw-semibold text-lumora-midnight">Stripe (Test Mode)</span>
+                    <span class="text-muted">Payment Mode:</span>
+                    <span class="fw-semibold text-lumora-midnight">@Model.PaymentProvider</span>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(Model.PaymentReference))
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-2 small">
+                        <span class="text-muted">Test Reference ID:</span>
+                        <code class="text-lumora-midnight">@Model.PaymentReference</code>
+                    </div>
+                }
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted">Subtotal:</span>
+                    <span class="fw-semibold text-lumora-midnight">$@Model.SubTotal.ToString("N2", CultureInfo.InvariantCulture) @Model.Currency</span>
+                </div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-2 small text-success fw-semibold">
+                        <span>Coupon Discount @(string.IsNullOrWhiteSpace(Model.CouponCode) ? "" : $"({Model.CouponCode})"):</span>
+                        <span>-$@Model.DiscountAmount.ToString("N2", CultureInfo.InvariantCulture) @Model.Currency</span>
+                    </div>
+                }
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                    <span class="fw-bold text-lumora-midnight">Total Paid:</span>
+                    <span class="fw-bold text-lumora-midnight">$@Model.TotalAmount.ToString("N2", CultureInfo.InvariantCulture) @Model.Currency</span>
+                </div>
+
                 <div class="d-flex justify-content-between align-items-center mb-2 small">
                     <span class="text-muted">Status:</span>
-                    <span class="badge badge-gold">Completed &bull; Enrolled</span>
+                    <span class="badge badge-gold">@Model.Status &bull; Enrolled</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center small">
-                    <span class="text-muted">Access Granted:</span>
-                    <span class="fw-semibold text-lumora-midnight">Immediate Lifetime Access</span>
+                    <span class="text-muted">Date:</span>
+                    <span class="fw-semibold text-lumora-midnight">@Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</span>
                 </div>
             </div>
 
             <div class="d-flex flex-wrap gap-3 justify-content-center">
-                <a asp-controller="Student" asp-action="Dashboard" class="btn btn-cta px-4 py-2">
-                    <i class="bi bi-play-circle me-2"></i>Go to Student Learning Portal
+                <a asp-controller="Student" asp-action="MyCourses" class="btn btn-cta px-4 py-2">
+                    <i class="bi bi-play-circle me-2"></i>Go to My Courses
                 </a>
                 <a asp-controller="Catalog" asp-action="Index" class="btn btn-outline-primary px-4 py-2">
                     Browse More Courses

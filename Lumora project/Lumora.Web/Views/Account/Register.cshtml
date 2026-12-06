@@ -97,7 +97,7 @@
         <div class="form-check">
             <input asp-for="AgreeTerms" class="form-check-input" required />
             <label asp-for="AgreeTerms" class="form-check-label small text-muted">
-                I agree to the <a href="#" class="text-lumora-midnight fw-semibold">Terms of Service</a>, <a href="#" class="text-lumora-midnight fw-semibold">Honor Code</a>, and Privacy Policy.
+                I agree to the <a asp-controller="Home" asp-action="Terms" target="_blank" class="text-lumora-midnight fw-semibold">Terms of Service</a>, <a asp-controller="Home" asp-action="HonorCode" target="_blank" class="text-lumora-midnight fw-semibold">Honor Code</a>, and <a asp-controller="Home" asp-action="Privacy" target="_blank" class="text-lumora-midnight fw-semibold">Privacy Policy</a>.
             </label>
         </div>
         <span asp-validation-for="AgreeTerms" class="text-danger small"></span>

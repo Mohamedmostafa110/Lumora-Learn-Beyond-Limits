@@ -29,5 +29,14 @@ namespace Lumora.Services.Interfaces
             string resetUrl,
             int expiryMinutes = 30,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sends a branded email-verification message containing the confirmation link.
+        /// </summary>
+        Task<bool> SendEmailConfirmationAsync(
+            string toEmail,
+            string recipientName,
+            string confirmationUrl,
+            CancellationToken cancellationToken = default);
     }
 }
