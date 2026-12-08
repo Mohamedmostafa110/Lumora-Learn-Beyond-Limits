@@ -4,6 +4,7 @@ namespace Lumora.Infrastructure.Storage
     {
         Task<string> UploadVideoAsync(Stream fileStream, string fileName, string contentType);
         Task DeleteVideoAsync(string storageKey);
+        Task<string> UploadImageAsync(Stream fileStream, string fileName);
         string GenerateTemporarySignedStreamingUrl(string storageKey, TimeSpan expiry);
     }
 }

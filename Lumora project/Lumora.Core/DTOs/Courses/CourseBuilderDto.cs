@@ -20,8 +20,8 @@ namespace Lumora.Core.DTOs.Courses
         [Precision(18, 2)]
         public decimal Discount { get; set; }
         public CourseStatus Status { get; set; }
-        
-        
+        public string? CourseImageUrl { get; set; }
+
         public ICollection<Quiz> Quizzes { get; set; } = new List<Quiz>();
         [Required(ErrorMessage = "Category is required")]
         [MinLength(1, ErrorMessage = "Select at least one category.")]

@@ -34,7 +34,7 @@
             {
                 <div class="alert alert-danger small">@TempData["Error"]</div>
             }
-            <form asp-controller="Instructor" asp-action="CourseBuilder" method="post">
+            <form asp-controller="Instructor" asp-action="CourseBuilder" method="post" enctype="multipart/form-data">
                 <input type="hidden" asp-for="Course.CourseId" />
                 <div asp-validation-summary="All"
                      class="alert alert-danger small"
@@ -111,10 +111,39 @@
                     </div>
                 </div>
 
+                <!-- Section 2.5: Course Cover Image -->
+                <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
+                    <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
+                        Course Cover Image
+                    </h5>
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-3">
+                            @if (!string.IsNullOrWhiteSpace(Model.Course.CourseImageUrl))
+                            {
+                                <img src="@Model.Course.CourseImageUrl"
+                                     alt="Course cover"
+                                     class="img-fluid rounded border border-lumora-subtle"
+                                     style="max-height: 140px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="text-muted small">No cover image yet.</div>
+                            }
+                        </div>
+                        <div class="col-md-9">
+                            <input type="file" name="coverImage" accept="image/*" class="form-control form-control-sm" />
+                            <div class="form-text">
+                                PNG or JPG, up to 5 MB (stored on Cloudinary). The selected image is uploaded when you save the course.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="text-end mb-4">
                     <button type="submit" class="btn btn-outline-primary btn-sm">Save Draft</button>
                 </div>
             </form>
+
             <!-- Section 3: Interactive Syllabus & Curriculum Builder -->
 
             <div class="card p-4 border-lumora-subtle bg-white mb-4 shadow-sm">
@@ -146,7 +175,18 @@
                                     <input type="hidden" name="courseId" value="@Model.Course.CourseId" />
                                     <input type="hidden" name="sectionId" value="@sec.SectionId" />
                                     <input type="text" name="title" class="form-control form-control-sm" value="@sec.Title" required />
-                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Edit Title</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"
+                                            title="Edit section title" aria-label="Edit section title">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                </form>
+                                <form asp-action="DeleteSection" method="post" onsubmit="return confirm('Delete this section with all its lessons and quizzes?');">
+                                    <input type="hidden" name="CourseId" value="@Model.Course.CourseId" />
+                                    <input type="hidden" name="SectionId" value="@sec.SectionId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"
+                                            title="Delete section" aria-label="Delete section">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
                                 </form>
                             </div>
 
@@ -154,9 +194,33 @@
                             <div class="d-flex flex-column gap-2 ps-3">
                                 @foreach (var lesson in sec.Lessons.OrderBy(l => l.SortOrder))
                                 {
-                                    <div class="p-2 bg-white rounded-2 border-lumora-subtle small">
-                                        <i class="bi bi-camera-video text-lumora-champagne-dark me-1"></i>
-                                        @lesson.SortOrder. @lesson.Title
+                                    <div class="p-2 bg-white rounded-2 border-lumora-subtle small d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="text-nowrap">
+                                            <i class="bi bi-camera-video text-lumora-champagne-dark me-1"></i>@lesson.SortOrder.
+                                        </span>
+                                        <span class="flex-grow-1 fw-semibold text-lumora-midnight">@lesson.Title</span>
+                                        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                                                data-bs-toggle="collapse" data-bs-target="#editLesson-@lesson.LessonId"
+                                                aria-expanded="false" aria-controls="editLesson-@lesson.LessonId"
+                                                title="Edit lesson title" aria-label="Edit lesson title">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form asp-action="DeleteLesson" method="post" onsubmit="return confirm('Delete this lesson?');">
+                                            <input type="hidden" name="CourseId" value="@Model.Course.CourseId" />
+                                            <input type="hidden" name="LessonId" value="@lesson.LessonId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"
+                                                    title="Delete lesson" aria-label="Delete lesson">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                        <div class="collapse w-100" id="editLesson-@lesson.LessonId">
+                                            <form asp-action="EditLessonTitle" method="post" class="d-flex gap-2 mt-2">
+                                                <input type="hidden" name="CourseId" value="@Model.Course.CourseId" />
+                                                <input type="hidden" name="LessonId" value="@lesson.LessonId" />
+                                                <input type="text" name="title" class="form-control form-control-sm" value="@lesson.Title" required />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Save</button>
+                                            </form>
+                                        </div>
                                     </div>
                                 }
 

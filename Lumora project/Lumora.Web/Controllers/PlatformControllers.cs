@@ -386,10 +386,19 @@ namespace Lumora.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CourseBuilder(CourseBuilderViewModel vm)
+        public async Task<IActionResult> CourseBuilder(CourseBuilderViewModel vm, IFormFile? coverImage)
         {
             var instructorId = await GetCurrentInstructorIdAsync();
             if (instructorId == null) return Forbid();
+
+            var hasCover = coverImage != null && coverImage.Length > 0;
+            if (hasCover)
+            {
+                if (coverImage!.Length > 5 * 1024 * 1024)
+                    ModelState.AddModelError(string.Empty, "Cover image must be 5 MB or smaller.");
+                else if (!coverImage.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    ModelState.AddModelError(string.Empty, "Only image files are allowed for the course cover.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -408,7 +417,14 @@ namespace Lumora.Controllers
                     await _courseBuilderService.UpdateDraftAsync(vm.Course, instructorId);
                     CourseId = vm.Course.CourseId;
                 }
-                TempData["Success"] = "Draft saved successfully.";
+
+                if (hasCover)
+                {
+                    using var stream = coverImage!.OpenReadStream();
+                    await _courseBuilderService.UploadCourseImageAsync(CourseId, coverImage.FileName, stream, instructorId);
+                }
+
+                TempData["Success"] = hasCover ? "Draft and cover image saved successfully." : "Draft saved successfully.";
                 return RedirectToAction(nameof(CourseBuilder), new { CourseId });
             }
             catch (Exception ex)
@@ -482,6 +498,101 @@ namespace Lumora.Controllers
                 try
                 {
                     await _courseBuilderService.AddLessonAsync(SectionId, title, instructorId);
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = ex.Message;
+                }
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> EditLessonTitle(string CourseId, string LessonId, string title)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                TempData["Error"] = "Lesson Title is Required";
+            }
+            else
+            {
+                try
+                {
+                    await _courseBuilderService.UpdateLessonTitleAsync(LessonId, title, instructorId);
+                    TempData["Success"] = "Lesson title updated.";
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = ex.Message;
+                }
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteLesson(string CourseId, string LessonId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _courseBuilderService.DeleteLessonAsync(LessonId, instructorId);
+                TempData["Success"] = "Lesson deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteSection(string CourseId, string SectionId)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            try
+            {
+                await _courseBuilderService.DeleteSectionAsync(SectionId, instructorId);
+                TempData["Success"] = "Section deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(CourseBuilder), new { CourseId });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UploadCourseImage(string CourseId, IFormFile image)
+        {
+            var instructorId = await GetCurrentInstructorIdAsync();
+            if (instructorId == null) return Forbid();
+
+            if (image == null || image.Length == 0)
+            {
+                TempData["Error"] = "Choose a cover image first.";
+            }
+            else if (image.Length > 5 * 1024 * 1024)
+            {
+                TempData["Error"] = "Cover image must be 5 MB or smaller.";
+            }
+            else if (!image.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["Error"] = "Only image files are allowed.";
+            }
+            else
+            {
+                try
+                {
+                    using var stream = image.OpenReadStream();
+                    await _courseBuilderService.UploadCourseImageAsync(CourseId, image.FileName, stream, instructorId);
+                    TempData["Success"] = "Course cover updated successfully.";
                 }
                 catch (Exception ex)
                 {

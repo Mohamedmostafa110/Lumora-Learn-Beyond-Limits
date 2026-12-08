@@ -173,6 +173,7 @@ namespace Lumora.Services.Implementations
                     {
                         CourseId = c.CourseId,
                         CourseTitle = c.Title,
+                        CourseImageUrl = c.CourseImageUrl,
                         Category = c.CourseCategories.Select(cc => cc.Category.Name).FirstOrDefault() ?? "Uncategorized",
                         Enrollments = c.Enrollments.Count,
                         Revenue = c.OrderItems.Where(oi => oi.Order.Status == OrderStatus.Paid).Sum(oi => oi.PriceAtPurchase),
