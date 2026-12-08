@@ -615,6 +615,9 @@ namespace Lumora.Data.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<string>("Transcript")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("LessonId");
 
                     b.HasIndex("CourseId");

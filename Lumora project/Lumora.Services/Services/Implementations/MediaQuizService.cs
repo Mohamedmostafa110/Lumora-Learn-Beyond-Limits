@@ -263,6 +263,10 @@ namespace Lumora.Services.Services.Implementations
                 ProcessingStatus = MediaProcessingStatus.Ready
             };
             await _unitOfWork.Repository<MediaAsset>().AddAsync(media);
+            if (lesson.Transcript != null)
+            {
+                lesson.Transcript = null;
+            }
             await _unitOfWork.CompleteAsync();
             return media.MediaAssetId;
         }
@@ -278,6 +282,10 @@ namespace Lumora.Services.Services.Implementations
 
             await _storage.DeleteVideoAsync(media.StorageKey);
             _unitOfWork.Repository<MediaAsset>().Delete(media);
+            if (lesson.Transcript != null)
+            {
+                lesson.Transcript = null;
+            }
             await _unitOfWork.CompleteAsync();
         }
 

@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,7 +38,9 @@ builder.Services.Configure<FormOptions>(options =>
 
 // 1. Presentation Tier: MVC Controllers, Razor Views & Session Cart
 builder.Services.AddControllersWithViews();
+builder.Services.AddOpenApi();
 builder.Services.AddDistributedMemoryCache();
+builder.Services.AddHttpClient<IAiService, OpenRouterAiService>();
 builder.Services.AddSession(options =>
 {
     options.Cookie.Name = "Lumora.Cart";
@@ -157,6 +160,9 @@ builder.Services.AddScoped<ICourseBuilderService, CourseBuilderService>();
 builder.Services.AddScoped<IMediaQuizService, MediaQuizService>();
 builder.Services.AddScoped<IEngagementService, EngagementService>();
 
+
+
+
 var app = builder.Build();
 
 // Automatically seed initial platform data if empty
@@ -197,5 +203,11 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+}
 
 app.Run();
