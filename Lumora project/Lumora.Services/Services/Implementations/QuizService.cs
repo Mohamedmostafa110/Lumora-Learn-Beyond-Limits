@@ -4,16 +4,21 @@ using Lumora.Models;
 using Lumora.Models.Enums;
 using Lumora.Repositories.Interfaces;
 using Lumora.Services.Interfaces;
+using Lumora.Services.Observers;
 
 namespace Lumora.Services.Services.Implementations
 {
     public class QuizService : IQuizService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICourseCompletionObserver _courseCompletionObserver;
 
-        public QuizService(IUnitOfWork unitOfWork)
+        public QuizService(
+        IUnitOfWork unitOfWork,
+        ICourseCompletionObserver courseCompletionObserver)
         {
             _unitOfWork = unitOfWork;
+            _courseCompletionObserver = courseCompletionObserver;
         }
 
         public async Task<QuizEvaluationResultDto> SubmitQuizAttemptAsync(
@@ -141,6 +146,14 @@ namespace Lumora.Services.Services.Implementations
             {
                 await _unitOfWork.RollbackTransactionAsync();
                 throw;
+            }
+
+            // Check certificate eligibility after a successful quiz
+            if (isPassed)
+            {
+                await _courseCompletionObserver.OnCourseCompletedAsync(
+                    studentId,
+                    quiz.CourseId);
             }
 
             // 8. Return evaluation result

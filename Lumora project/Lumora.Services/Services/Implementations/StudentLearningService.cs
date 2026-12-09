@@ -1,35 +1,36 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-using Lumora.Services.Observers;
+﻿using Lumora.Core.Services.Interfaces;
 using Lumora.DTOs.Student;
 using Lumora.Infrastructure.Storage;
 using Lumora.Models;
 using Lumora.Models.Enums;
 using Lumora.Repositories.Interfaces;
 using Lumora.Services.Interfaces;
+using Lumora.Services.Observers;
+using System;
+using System.Collections.Generic;
+using System.Text;
 
 namespace Lumora.Services.Services.Implementations
 {
     public class StudentLearningService : IStudentLearningService
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly ICloudStorageService _cloudStorage;
         private readonly ICourseCompletionObserver _courseCompletionObserver;
+
+        private readonly IMediaQuizService _mediaQuizService;
+
         public StudentLearningService(
         IUnitOfWork unitOfWork,
-        ICloudStorageService cloudStorage,
-         ICourseCompletionObserver courseCompletionObserver)
+         ICourseCompletionObserver courseCompletionObserver , IMediaQuizService mediaQuizService)
         {
             _unitOfWork = unitOfWork;
-            _cloudStorage = cloudStorage;
             _courseCompletionObserver = courseCompletionObserver;
+            _mediaQuizService = mediaQuizService;
         }
 
         private async Task<Enrollment?> GetValidEnrollmentAsync(
-            string studentId,
-            string courseId)
+        string studentId,
+        string courseId)
         {
             if (string.IsNullOrWhiteSpace(studentId) ||
                 string.IsNullOrWhiteSpace(courseId))
@@ -38,8 +39,11 @@ namespace Lumora.Services.Services.Implementations
             var enrollment = await _unitOfWork.Enrollments
                 .GetEnrollmentWithLessonsProgressAsync(studentId, courseId);
 
-            if (enrollment == null ||
-                enrollment.Status == EnrollmentStatus.Cancelled)
+            if (enrollment == null)
+                return null;
+
+            if (enrollment.Status != EnrollmentStatus.Active &&
+                enrollment.Status != EnrollmentStatus.Completed)
                 return null;
 
             return enrollment;
@@ -88,14 +92,7 @@ namespace Lumora.Services.Services.Implementations
             if (currentLesson == null)
                 return null;
 
-            var readyMedia = currentLesson.MediaAssets
-                .FirstOrDefault(m => m.ProcessingStatus == MediaProcessingStatus.Ready);
-
-            string? videoUrl = readyMedia == null
-                ? null
-                : _cloudStorage.GenerateTemporarySignedStreamingUrl(
-                    readyMedia.StorageKey,
-                    TimeSpan.FromHours(2));
+            var video = await _mediaQuizService.GetLessonVideoAsync(currentLesson.LessonId);
 
             var notes = await _unitOfWork.Notes.FindAsync(n =>
                 n.StudentId == studentId &&
@@ -114,7 +111,7 @@ namespace Lumora.Services.Services.Implementations
                 LessonTitle = currentLesson.Title,
                 SectionTitle = lessons[currentIndex].SectionTitle,
 
-                VideoUrl = videoUrl,
+                VideoUrl = video?.Url,
 
                 IsCompleted = lessons[currentIndex].IsCompleted,
 
@@ -271,23 +268,15 @@ namespace Lumora.Services.Services.Implementations
             var completedLessons = completedLessonIds
                 .Count(id => courseLessons.Any(l => l.LessonId == id));
 
-            bool courseJustCompleted =
-                totalLessons > 0 &&
-                completedLessons == totalLessons &&
-                enrollment.Status != EnrollmentStatus.Completed;
-
-            if (courseJustCompleted)
-            {
-                enrollment.Status = EnrollmentStatus.Completed;
-                enrollment.CompletedAt = DateTime.UtcNow;
-
-                _unitOfWork.Enrollments.Update(enrollment);
-            }
+            //******* هرجع 
+            bool allLessonsCompleted =
+             totalLessons > 0 &&
+             completedLessons == totalLessons;
 
             await _unitOfWork.CompleteAsync();
 
-            // Generate certificate only when the course becomes completed
-            if (courseJustCompleted)
+            // Check full course completion, including all required quizzes
+            if (allLessonsCompleted)
             {
                 await _courseCompletionObserver.OnCourseCompletedAsync(
                     studentId,
