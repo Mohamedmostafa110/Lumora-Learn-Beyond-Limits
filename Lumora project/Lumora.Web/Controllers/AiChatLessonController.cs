@@ -1,74 +1,46 @@
-﻿using Lumora.Core.DTOs.Ai;
+﻿using Lumora.Common.Constants;
+using Lumora.Core.DTOs.Ai;
 using Lumora.Core.Services.Interfaces;
-using Lumora.Data;
+using Lumora.Extensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Lumora.Web.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
+    [EnableRateLimiting("AiChatPolicy")]
     public class AiChatLessonController : ControllerBase
     {
-        private readonly AppDbContext _context; 
-        private readonly IAiService _aiService;
-        private readonly HttpClient _httpClient;
-        private readonly string _cloudName;
+        private readonly ILessonAiChatService _lessonAiChatService;
 
-        public AiChatLessonController(
-            AppDbContext context,
-            IAiService aiService,
-            IHttpClientFactory httpClientFactory,
-            IConfiguration config)
+        public AiChatLessonController(ILessonAiChatService lessonAiChatService)
         {
-            _context = context;
-            _aiService = aiService;
-            _httpClient = httpClientFactory.CreateClient();
-            _cloudName = config["Cloudinary:CloudName"]!; 
+            _lessonAiChatService = lessonAiChatService;
         }
 
         [HttpPost("ask")]
-
-        public async Task<IActionResult> Ask([FromBody] AskLessonDto dto)
+        public async Task<IActionResult> Ask([FromBody] AskLessonDto dto, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(dto.LessonId))
-                return BadRequest("LessonId is required.");
+            var userId = User.GetUserId();
+            if (string.IsNullOrWhiteSpace(userId))
+                return Unauthorized(new { error = "Please sign in to use the Lesson AI Assistant." });
 
-            if (string.IsNullOrWhiteSpace(dto.Question))
-                return BadRequest("Please type question first");
+            var result = await _lessonAiChatService.AskAboutLessonAsync(
+                dto.LessonId,
+                dto.Question,
+                userId,
+                isAdmin: User.IsInRole(PlatformRoles.Admin),
+                isInstructor: User.IsInRole(PlatformRoles.Instructor),
+                isStudent: User.IsInRole(PlatformRoles.Student),
+                cancellationToken: cancellationToken);
 
-            var lesson = await _context.Lessons.Include(l => l.MediaAssets).FirstOrDefaultAsync(l => l.LessonId == dto.LessonId);
-            if (lesson is null)
-                return NotFound("Lesson not found.");
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { error = result.ErrorMessage });
 
-            if (string.IsNullOrWhiteSpace(lesson.Transcript))
-            {
-                var videoAsset = lesson.MediaAssets
-                    .Where(m => m.ContentType != null && m.ContentType.StartsWith("video/") && m.ProcessingStatus == MediaProcessingStatus.Ready)
-                    .OrderByDescending(m => m.UploadedAt)
-                    .FirstOrDefault();
-
-                if (videoAsset is null || string.IsNullOrEmpty(videoAsset.StorageKey))
-                    return BadRequest("No video found for this lesson.");
-
-                var transcriptUrl = $"https://res.cloudinary.com/{_cloudName}/raw/upload/{videoAsset.StorageKey}.transcript";
-                var response = await _httpClient.GetAsync(transcriptUrl);
-
-                if (!response.IsSuccessStatusCode)
-                    return BadRequest("Transcript is still processing. Please try again in a minute.");
-
-                var rawJson = await response.Content.ReadAsStringAsync();
-                var cleaned = TranscriptCleaner.Clean(rawJson);
-                if (string.IsNullOrWhiteSpace(cleaned))
-                    return BadRequest("Transcript is empty or unavailable for this lesson.");
-
-                lesson.Transcript = cleaned;
-                await _context.SaveChangesAsync();
-            }
-
-            var answer = await _aiService.AskAboutLessonAsync(lesson.Transcript, dto.Question);
-            return Ok(new { answer });
+            return Ok(new { answer = result.Answer });
         }
     }
 }

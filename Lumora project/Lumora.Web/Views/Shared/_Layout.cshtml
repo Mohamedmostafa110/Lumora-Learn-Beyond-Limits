@@ -22,6 +22,7 @@
   <!-- Lumora Design System Styles -->
   <link href="~/css/lumora-theme.css" rel="stylesheet" asp-append-version="true" />
   <link href="~/css/public.css" rel="stylesheet" asp-append-version="true" />
+  <link href="~/css/ai-assistants.css" rel="stylesheet" asp-append-version="true" />
 
   @await RenderSectionAsync("Styles", required: false)
 </head>
@@ -199,11 +200,14 @@
   </footer>
   <!-- [MVC LAYOUT: _Footer End] -->
 
+  <partial name="_SupportChatWidget" />
+
   <!-- Bootstrap 5.3 JS Bundle (CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
   <!-- Global Lumora Scripts -->
   <script src="~/js/main.js" asp-append-version="true"></script>
+  <script src="~/js/ai-chat.js" asp-append-version="true"></script>
 
   @await RenderSectionAsync("Scripts", required: false)
 </body>

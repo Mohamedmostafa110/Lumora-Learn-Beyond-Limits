@@ -1,0 +1,70 @@
+@* Floating Lumora Customer Support AI Chatbot (Public Pages) *@
+<button type="button"
+        id="lumoraSupportFab"
+        class="lumora-support-fab"
+        aria-controls="lumoraSupportPanel"
+        aria-expanded="false"
+        title="Ask Lumora Support Assistant">
+    <i class="bi bi-stars"></i>
+    <span class="lumora-support-fab-label">Ask Lumora</span>
+</button>
+
+<section id="lumoraSupportPanel"
+         class="lumora-support-panel"
+         aria-label="Lumora Customer Support Chat"
+         aria-hidden="true"
+         data-lumora-ai-widget
+         data-endpoint="/api/AiSupport/ask"
+         data-welcome="Hi! I'm **Lumora Assistant**, your AI support specialist. Ask me about our published courses, pricing, active promo codes, certificates, or how to enroll — in English or Arabic.">
+    <header class="lumora-ai-header">
+        <div class="lumora-ai-header-brand">
+            <div class="lumora-ai-avatar">
+                <i class="bi bi-stars"></i>
+            </div>
+            <div class="min-w-0">
+                <h2 class="lumora-ai-title">Lumora Assistant</h2>
+                <p class="lumora-ai-subtitle">
+                    <span class="lumora-ai-status-dot"></span>
+                    <span>Platform Support &amp; Course Advisor</span>
+                </p>
+            </div>
+        </div>
+        <div class="lumora-ai-header-actions">
+            <button type="button" class="lumora-ai-icon-btn" data-ai-clear title="Reset conversation" aria-label="Reset conversation">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+            <button type="button" id="lumoraSupportClose" class="lumora-ai-icon-btn" title="Close chat" aria-label="Close chat">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="lumora-ai-body">
+        <div class="lumora-ai-messages" data-ai-messages role="log" aria-live="polite"></div>
+
+        <div class="lumora-ai-prompts" aria-label="Suggested questions">
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="Explore top courses">Explore top courses</button>
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="Any active promo codes?">Any active promo codes?</button>
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="How do certificates work?">How do certificates work?</button>
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="How can I enroll?">How can I enroll?</button>
+        </div>
+
+        <form class="lumora-ai-composer" data-ai-form autocomplete="off">
+            <div class="lumora-ai-input-wrap">
+                <textarea class="lumora-ai-input"
+                          data-ai-input
+                          rows="1"
+                          maxlength="500"
+                          placeholder="Ask about Lumora courses, prices, coupons..."
+                          aria-label="Ask Lumora Support"></textarea>
+                <button type="submit" class="lumora-ai-send-btn" data-ai-send aria-label="Send message">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </div>
+            <div class="lumora-ai-footer-meta">
+                <span>AI answers based on live public catalog</span>
+                <span data-ai-count>0/500</span>
+            </div>
+        </form>
+    </div>
+</section>

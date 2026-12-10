@@ -76,19 +76,31 @@
                             <h4 class="fw-bold mb-0">@Model.LessonTitle</h4>
                         </div>
 
-                        <form asp-controller="Student"
-                              asp-action="MarkLessonComplete"
-                              method="post">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="courseId" value="@Model.CourseId" />
-                            <input type="hidden" name="lessonId" value="@Model.LessonId" />
-
-                            <button type="submit"
-                                    class="btn @(Model.IsCompleted ? "btn-success" : "btn-primary")">
-                                <i class="bi bi-check-circle me-1"></i>
-                                @(Model.IsCompleted ? "Completed" : "Mark as Complete")
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button"
+                                    class="btn btn-lumora-ai"
+                                    data-bs-toggle="offcanvas"
+                                    data-bs-target="#lessonAiDrawer"
+                                    aria-controls="lessonAiDrawer">
+                                <i class="bi bi-stars"></i>
+                                <span>Ask Lumora AI</span>
                             </button>
-                        </form>
+
+                            <form asp-controller="Student"
+                                  asp-action="MarkLessonComplete"
+                                  method="post"
+                                  class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="courseId" value="@Model.CourseId" />
+                                <input type="hidden" name="lessonId" value="@Model.LessonId" />
+
+                                <button type="submit"
+                                        class="btn @(Model.IsCompleted ? "btn-success" : "btn-primary")">
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    @(Model.IsCompleted ? "Completed" : "Mark as Complete")
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <hr />
@@ -254,6 +266,67 @@
             </div>
         </div>
 
+    </div>
+</div>
+
+<!-- Lesson AI Assistant Slide-over Drawer -->
+<div class="offcanvas offcanvas-end lumora-lesson-ai-drawer"
+     tabindex="-1"
+     id="lessonAiDrawer"
+     aria-labelledby="lessonAiDrawerLabel"
+     data-lumora-ai-widget
+     data-endpoint="/api/AiChatLesson/ask"
+     data-lesson-id="@Model.LessonId"
+     data-welcome="Hi! I'm **Lumora AI**, your teaching assistant for **@Model.LessonTitle**. Ask me anything covered in this lecture — in English or Arabic — and I'll help explain it based strictly on this lesson.">
+    <div class="lumora-ai-header">
+        <div class="lumora-ai-header-brand">
+            <div class="lumora-ai-avatar">
+                <i class="bi bi-stars"></i>
+            </div>
+            <div class="min-w-0">
+                <h5 class="lumora-ai-title" id="lessonAiDrawerLabel">Lumora Lesson AI</h5>
+                <p class="lumora-ai-subtitle" title="@Model.LessonTitle">
+                    <span class="lumora-ai-status-dot"></span>
+                    <span>@Model.LessonTitle</span>
+                </p>
+            </div>
+        </div>
+        <div class="lumora-ai-header-actions">
+            <button type="button" class="lumora-ai-icon-btn" data-ai-clear title="Reset conversation" aria-label="Reset conversation">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+            <button type="button" class="lumora-ai-icon-btn" data-bs-dismiss="offcanvas" title="Close assistant" aria-label="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="lumora-ai-body">
+        <div class="lumora-ai-messages" data-ai-messages role="log" aria-live="polite"></div>
+
+        <div class="lumora-ai-prompts" aria-label="Suggested lesson questions">
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="Summarize this lesson">Summarize this lesson</button>
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="What are the key takeaways?">What are the key takeaways?</button>
+            <button type="button" class="lumora-ai-chip" data-ai-prompt="Explain the main concept simply">Explain the main concept simply</button>
+        </div>
+
+        <form class="lumora-ai-composer" data-ai-form autocomplete="off">
+            <div class="lumora-ai-input-wrap">
+                <textarea class="lumora-ai-input"
+                          data-ai-input
+                          rows="1"
+                          maxlength="500"
+                          placeholder="Ask a question about this lecture..."
+                          aria-label="Ask about this lesson"></textarea>
+                <button type="submit" class="lumora-ai-send-btn" data-ai-send aria-label="Send question">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </div>
+            <div class="lumora-ai-footer-meta">
+                <span>Answers stay grounded in this lesson</span>
+                <span data-ai-count>0/500</span>
+            </div>
+        </form>
     </div>
 </div>
 

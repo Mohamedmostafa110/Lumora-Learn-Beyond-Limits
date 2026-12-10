@@ -4,6 +4,7 @@ using Lumora.Core.Services.Interfaces;
 using Lumora.Data;
 using Lumora.Data.Identity;
 using Lumora.Data.Repositories.Implementations;
+using Lumora.Extensions;
 using Lumora.Identity;
 using Lumora.Infrastructure.Email;
 using Lumora.Infrastructure.Payments;
@@ -21,7 +22,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,9 +39,17 @@ builder.Services.Configure<FormOptions>(options =>
 
 // 1. Presentation Tier: MVC Controllers, Razor Views & Session Cart
 builder.Services.AddControllersWithViews();
-builder.Services.AddOpenApi();
+builder.Services.AddMemoryCache();
 builder.Services.AddDistributedMemoryCache();
-builder.Services.AddHttpClient<IAiService, OpenRouterAiService>();
+builder.Services.AddHttpClient<IAiService, OpenRouterAiService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(45);
+});
+builder.Services.AddHttpClient<ILessonAiChatService, LessonAiChatService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddScoped<IPlatformSupportAiService, PlatformSupportAiService>();
 builder.Services.AddSession(options =>
 {
     options.Cookie.Name = "Lumora.Cart";
@@ -89,8 +98,34 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.Window = TimeSpan.FromMinutes(1);
         limiterOptions.QueueLimit = 0;
     });
+    options.AddPolicy("AiChatPolicy", httpContext =>
+    {
+        var userId = httpContext.User?.GetUserId();
+        var partitionKey = !string.IsNullOrWhiteSpace(userId)
+            ? $"ai-user:{userId}"
+            : $"ai-ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 6,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
     options.OnRejected = async (context, cancellationToken) =>
     {
+        if (context.HttpContext.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+            var payload = JsonSerializer.Serialize(new
+            {
+                error = "You're sending messages too fast. Please wait a minute and try again."
+            });
+            await context.HttpContext.Response.WriteAsync(payload, cancellationToken);
+            return;
+        }
+
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
         await context.HttpContext.Response.WriteAsync(
             "Too many password reset requests. Please wait a minute and try again.",
@@ -113,6 +148,28 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromDays(30);
     options.SlidingExpiration = true;
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 // 3. Data Access Tier: Unit of Work & Repositories
@@ -194,20 +251,14 @@ app.UseRouting();
 
 app.UseSession();
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 // Map default route to Home/Index (Public Landing Page)
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
-
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-}
 
 app.Run();
