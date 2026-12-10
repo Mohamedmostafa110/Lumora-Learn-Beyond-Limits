@@ -7,6 +7,7 @@ namespace Lumora.Infrastructure.Storage
     public class CloudinaryStorageService : ICloudStorageService
     {
         private const string VideoFolder = "courses/videos";
+        private const string ImageFolder = "courses/covers";
 
         private readonly ILogger<CloudinaryStorageService> _logger;
         private readonly Cloudinary? _cloudinary;
@@ -70,6 +71,35 @@ namespace Lumora.Infrastructure.Storage
 
             _logger.LogInformation("Uploaded {FileName} to Cloudinary as {PublicId}.", safeFileName, result.PublicId);
             return result.PublicId;
+        }
+
+        public async Task<string> UploadImageAsync(Stream fileStream, string fileName)
+        {
+            var safeFileName = Path.GetFileName(fileName);
+
+            if (_cloudinary is null)
+            {
+                throw new InvalidOperationException(
+                    "Cloudinary is not configured. Add the Cloudinary settings to appsettings.Development.json (or User Secrets) before uploading images.");
+            }
+
+            var uploadParams = new ImageUploadParams
+            {
+                File = new FileDescription(safeFileName, fileStream),
+                Folder = ImageFolder,
+                Overwrite = false
+            };
+
+            var result = await _cloudinary.UploadAsync(uploadParams);
+            if (result.Error is not null)
+            {
+                throw new InvalidOperationException($"Cloudinary image upload failed: {result.Error.Message}");
+            }
+
+            _logger.LogInformation("Uploaded image {FileName} to Cloudinary as {PublicId}.", safeFileName, result.PublicId);
+
+            return result.SecureUrl?.ToString()
+                ?? throw new InvalidOperationException("Cloudinary did not return a secure image URL.");
         }
 
         public async Task DeleteVideoAsync(string storageKey)

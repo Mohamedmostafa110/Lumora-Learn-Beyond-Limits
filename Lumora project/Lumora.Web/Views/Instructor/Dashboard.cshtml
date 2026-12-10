@@ -130,8 +130,18 @@
                         <tr>
                             <td>
                                 <div class="d-flex align-items-center gap-3">
-                                    <div class="trust-icon-box bg-lumora-midnight text-lumora-champagne rounded-3 p-3 flex-shrink-0">
-                                        <i class="bi bi-diagram-3-fill fs-5"></i>
+                                    <div class="flex-shrink-0" style="width: 56px; height: 56px;">
+                                        @if (!string.IsNullOrWhiteSpace(c.CourseImageUrl))
+                                        {
+                                            <img src="@c.CourseImageUrl" alt="@c.CourseTitle"
+                                                 class="rounded-3 w-100 h-100 object-fit-cover border border-lumora-subtle" />
+                                        }
+                                        else
+                                        {
+                                            <div class="trust-icon-box bg-lumora-midnight text-lumora-champagne rounded-3 w-100 h-100 d-flex align-items-center justify-content-center">
+                                                <i class="bi bi-diagram-3-fill fs-5"></i>
+                                            </div>
+                                        }
                                     </div>
                                     <div>
                                         <div class="fw-bold text-lumora-midnight font-heading">@c.CourseTitle</div>

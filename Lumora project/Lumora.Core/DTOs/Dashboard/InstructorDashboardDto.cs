@@ -33,6 +33,7 @@ namespace Lumora.Core.DTOs.Dashboard
     {
         public string CourseId { get; set; } = string.Empty;
         public string CourseTitle { get; set; } = string.Empty;
+        public string? CourseImageUrl { get; set; }
         public string Category { get; set; } = string.Empty;
         public int Enrollments { get; set; }
         public decimal Revenue { get; set; }

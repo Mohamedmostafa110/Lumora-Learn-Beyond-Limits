@@ -1,5 +1,6 @@
 ﻿using Lumora.Core.DTOs.Courses;
 using Lumora.Core.Services.Interfaces;
+using Lumora.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using System;
 using System.Collections.Generic;
@@ -11,9 +12,11 @@ namespace Lumora.Services.Services.Implementations
     public class CourseBuilderService : ICourseBuilderService
     {
         public IUnitOfWork _unitOfWork;
-        public CourseBuilderService(IUnitOfWork _unitOfWork)
+        public ICloudStorageService _storage;
+        public CourseBuilderService(IUnitOfWork _unitOfWork, ICloudStorageService storage)
         {
             this._unitOfWork = _unitOfWork;
+            _storage = storage;
         } 
         public async Task<string> CreateDraftAsync(CourseBuilderDto courseBuilderDto, string instructorId)
         {
@@ -56,6 +59,7 @@ namespace Lumora.Services.Services.Implementations
                 Difficulty = course.Difficulty,
                 Description = course.Description,
                 Status = course.Status,
+                CourseImageUrl = course.CourseImageUrl,
                 CategoryIds = CourseWithCategories.CourseCategories.Select(c => c.CategoryId).ToList(),
                 Sections = course.Sections.Select(s => new SectionBuilderDto
                 {
@@ -156,6 +160,100 @@ namespace Lumora.Services.Services.Implementations
             await _unitOfWork.Repository<Lesson>().AddAsync(lesson);
             await _unitOfWork.CompleteAsync();
             return lesson.LessonId;
+        }
+
+        public async Task UpdateLessonTitleAsync(string lessonId, string title, string instructorId)
+        {
+            var lesson = await _unitOfWork.Repository<Lesson>().GetByIdAsync(lessonId);
+            if (lesson == null) throw new KeyNotFoundException("Lesson not found.");
+            await GetOwnedCourseAsync(lesson.CourseId, instructorId);
+
+            lesson.Title = title;
+            await _unitOfWork.CompleteAsync();
+        }
+
+        public async Task DeleteLessonAsync(string lessonId, string instructorId)
+        {
+            var lesson = await _unitOfWork.Repository<Lesson>().GetByIdAsync(lessonId);
+            if (lesson == null) throw new KeyNotFoundException("Lesson not found.");
+            await GetOwnedCourseAsync(lesson.CourseId, instructorId);
+
+            await RemoveLessonDependenciesAsync(lessonId);
+
+            _unitOfWork.Repository<Lesson>().Delete(lesson);
+            await _unitOfWork.CompleteAsync();
+        }
+
+        public async Task DeleteSectionAsync(string sectionId, string instructorId)
+        {
+            var section = await _unitOfWork.Repository<Section>().GetByIdAsync(sectionId);
+            if (section == null) throw new KeyNotFoundException("Section not found.");
+            await GetOwnedCourseAsync(section.CourseId, instructorId);
+
+            var lessons = await _unitOfWork.Repository<Lesson>().FindAsync(l => l.SectionId == sectionId);
+            foreach (var lesson in lessons)
+                await RemoveLessonDependenciesAsync(lesson.LessonId);
+
+            var quizzes = await _unitOfWork.Repository<Quiz>().FindAsync(q => q.SectionId == sectionId);
+            foreach (var quiz in quizzes)
+                await RemoveQuizDependenciesAsync(quiz.QuizId);
+
+            _unitOfWork.Repository<Lesson>().DeleteRange(lessons);
+            _unitOfWork.Repository<Quiz>().DeleteRange(quizzes);
+            _unitOfWork.Repository<Section>().Delete(section);
+            await _unitOfWork.CompleteAsync();
+        }
+
+        public async Task UploadCourseImageAsync(string courseId, string fileName, Stream fileStream, string instructorId)
+        {
+            var course = await GetOwnedCourseAsync(courseId, instructorId);
+
+            course.CourseImageUrl = await _storage.UploadImageAsync(fileStream, fileName);
+            await _unitOfWork.CompleteAsync();
+        }
+
+        private async Task RemoveLessonDependenciesAsync(string lessonId)
+        {
+            var mediaAssets = await _unitOfWork.Repository<MediaAsset>().FindAsync(m => m.LessonId == lessonId);
+            foreach (var mediaAsset in mediaAssets)
+            {
+                await _storage.DeleteVideoAsync(mediaAsset.StorageKey);
+                _unitOfWork.Repository<MediaAsset>().Delete(mediaAsset);
+            }
+
+            var progresses = await _unitOfWork.Repository<LessonProgress>().FindAsync(p => p.LessonId == lessonId);
+            _unitOfWork.Repository<LessonProgress>().DeleteRange(progresses);
+
+            var bookmarks = await _unitOfWork.Repository<Bookmark>().FindAsync(b => b.LessonId == lessonId);
+            _unitOfWork.Repository<Bookmark>().DeleteRange(bookmarks);
+
+            var notes = await _unitOfWork.Repository<Note>().FindAsync(n => n.LessonId == lessonId);
+            _unitOfWork.Repository<Note>().DeleteRange(notes);
+        }
+
+        private async Task RemoveQuizDependenciesAsync(string quizId)
+        {
+            var attempts = await _unitOfWork.Repository<QuizAttempt>().FindAsync(a => a.QuizId == quizId);
+            if (attempts.Any())
+            {
+                var attemptIds = attempts.Select(a => a.QuizAttemptId).ToList();
+                var answers = await _unitOfWork.Repository<AttemptAnswer>()
+                    .FindAsync(x => attemptIds.Contains(x.QuizAttemptId));
+
+                _unitOfWork.Repository<AttemptAnswer>().DeleteRange(answers);
+                _unitOfWork.Repository<QuizAttempt>().DeleteRange(attempts);
+            }
+
+            var questions = await _unitOfWork.Repository<Question>().FindAsync(q => q.QuizId == quizId);
+            if (questions.Any())
+            {
+                var questionIds = questions.Select(q => q.QuestionId).ToList();
+                var options = await _unitOfWork.Repository<QuestionOption>()
+                    .FindAsync(o => questionIds.Contains(o.QuestionId));
+
+                _unitOfWork.Repository<QuestionOption>().DeleteRange(options);
+                _unitOfWork.Repository<Question>().DeleteRange(questions);
+            }
         }
 
 
