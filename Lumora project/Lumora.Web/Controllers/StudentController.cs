@@ -181,7 +181,8 @@ namespace Lumora.Web.Controllers
                             SectionTitle = section.Title,
                             PassingScore = quiz.PassingScore,
                             AttemptsCount = attempts.Count,
-                            BestScore = attempts.Count > 0 ? attempts.Max(a => a.Score) : null
+                            BestScore = attempts.Count > 0 ? attempts.Max(a => a.Score) : null,
+                            IsPassed = attempts.Any(a => a.IsPassed)
                         });
                     }
                 }
@@ -368,6 +369,7 @@ namespace Lumora.Web.Controllers
         public decimal PassingScore { get; set; }
         public int AttemptsCount { get; set; }
         public decimal? BestScore { get; set; }
+        public bool IsPassed { get; set; }
     }
 
     public class TakeQuizViewModel

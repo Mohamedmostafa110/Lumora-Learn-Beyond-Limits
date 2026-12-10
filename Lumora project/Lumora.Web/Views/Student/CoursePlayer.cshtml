@@ -48,10 +48,11 @@
             <div class="card border-0 shadow-sm overflow-hidden mb-4">
                 @if (!string.IsNullOrWhiteSpace(Model.VideoUrl))
                 {
-                    <video id="courseVideo"
-                           class="w-100"
+                    <video id="lumoraVideoPlayer"
+                           class="video-js vjs-big-play-centered w-100"
                            controls
                            preload="metadata"
+                           playsinline
                            style="background:#08080c; max-height:480px;">
                         <source src="@Model.VideoUrl" type="video/mp4" />
                         Your browser does not support video playback.
@@ -199,7 +200,8 @@
 
                         <button type="submit"
                                 class="btn btn-outline-primary"
-                                id="addBookmarkButton">
+                                id="addBookmarkButton"
+                                disabled="@string.IsNullOrWhiteSpace(Model.VideoUrl)">
                             <i class="bi bi-bookmark-plus me-1"></i>
                             Bookmark Current Time
                         </button>
@@ -331,49 +333,7 @@
 </div>
 
 @section Scripts {
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-
-            const video = document.querySelector("video#courseVideo");
-            const bookmarkPosition = document.querySelector("input#bookmarkPosition");
-            const bookmarkButton = document.getElementById("addBookmarkButton");
-
-            // Save current video time
-            if (bookmarkButton && bookmarkPosition) {
-
-                bookmarkButton.addEventListener("click", function (event) {
-
-                    if (!video) {
-                        event.preventDefault();
-                        alert("The video is not available.");
-                        return;
-                    }
-
-                    bookmarkPosition.value = Math.floor(video.currentTime).toString();
-                });
-            }
-
-            // Jump to bookmark time
-            const bookmarkButtons = document.querySelectorAll(".jump-bookmark");
-
-            bookmarkButtons.forEach(function (button) {
-
-                button.addEventListener("click", function () {
-
-                    if (!video) {
-                        alert("The video is not available.");
-                        return;
-                    }
-
-                    const position = Number(button.getAttribute("data-position"));
-
-                    if (!Number.isNaN(position)) {
-                        video.currentTime = position;
-                        video.play();
-                    }
-                });
-            });
-
-        });
-    </script>
+    <script src="https://vjs.zencdn.net/8.23.4/video.min.js"></script>
+    <script src="~/js/student-player.js"
+            asp-append-version="true"></script>
 }

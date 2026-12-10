@@ -9,8 +9,7 @@ namespace Lumora.Core.Services.Interfaces
     {
         Task<string> CreateDraftAsync(CourseBuilderDto courseBuilderDto, string instructorId);
         Task UpdateDraftAsync(CourseBuilderDto courseBuilderDto, string instructorId);
-        Task<CourseBuilderDto> GetCourseAsync(string courseId, string instructorId);
-
+        Task<CourseBuilderDto?> GetCourseAsync(string courseId, string instructorId);
         Task SubmitForReviewAsync(string courseId, string instructorId);
 
         Task<string> AddSectionAsync(string courseId, string title, string instructorId);

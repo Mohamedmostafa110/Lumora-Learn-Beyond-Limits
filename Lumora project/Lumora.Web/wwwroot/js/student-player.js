@@ -1,198 +1,89 @@
-/**
- * ============================================================================
- * LUMORA — Learn Beyond Limits | Enterprise Design System
- * File: student-player.js
- * Purpose: Video.js player initialization, lecture playlist navigation,
- *          timestamped notes, bookmarks, and quiz assessment grading.
- * Compatible with: ASP.NET Core MVC (Lumora.Web / wwwroot/js)
- * ============================================================================
- */
 
 (function () {
-  'use strict';
+    'use strict';
 
-  document.addEventListener('DOMContentLoaded', function () {
-    // 1. Initialize Video.js Player if container exists
-    const videoElement = document.getElementById('lumoraVideoPlayer');
-    let player = null;
+    document.addEventListener('DOMContentLoaded', function () {
+        const videoElement = document.getElementById('lumoraVideoPlayer');
 
-    if (videoElement && typeof videojs !== 'undefined') {
-      player = videojs('lumoraVideoPlayer', {
-        controls: true,
-        autoplay: false,
-        preload: 'auto',
-        fluid: true,
-        playbackRates: [0.75, 1, 1.25, 1.5, 2]
-      });
+        if (!videoElement) return;
 
-      player.on('timeupdate', function () {
-        const currentTime = player.currentTime();
-        const duration = player.duration() || 1;
-        const percent = Math.floor((currentTime / duration) * 100);
+        let player = null;
 
-        const currentProgressBar = document.getElementById('lessonLiveProgressBar');
-        if (currentProgressBar) {
-          currentProgressBar.style.width = percent + '%';
-        }
-      });
-    }
+        // Initialize Video.js
+        if (typeof videojs !== 'undefined') {
+            player = videojs(videoElement, {
+                controls: true,
+                autoplay: false,
+                preload: 'metadata',
+                fluid: true,
+                playbackRates: [0.75, 1, 1.25, 1.5, 2],
+                controlBar: {
+                    playbackRateMenuButton: true
+                }
+            });
 
-    // 2. Curriculum Lesson Switching
-    const lessonItems = document.querySelectorAll('.curriculum-lesson-item');
-    const playerLessonTitle = document.getElementById('currentLessonTitle');
+            player.on('timeupdate', function () {
+                const duration = player.duration();
 
-    lessonItems.forEach(item => {
-      item.addEventListener('click', function () {
-        lessonItems.forEach(l => l.classList.remove('active'));
-        this.classList.add('active');
+                if (!duration || !Number.isFinite(duration)) return;
 
-        const title = this.getAttribute('data-title');
-        const duration = this.getAttribute('data-duration');
+                const percent = Math.min(
+                    100,
+                    Math.floor((player.currentTime() / duration) * 100)
+                );
 
-        if (playerLessonTitle && title) {
-          playerLessonTitle.textContent = title;
+                const progressBar =
+                    document.getElementById('lessonLiveProgressBar');
+
+                if (progressBar) {
+                    progressBar.style.width = percent + '%';
+                }
+            });
         }
 
-        if (player) {
-          player.currentTime(0);
-          player.play();
+        // Get current video position
+        function getCurrentTime() {
+            return player
+                ? player.currentTime()
+                : videoElement.currentTime;
         }
 
-        if (typeof LumoraToast === 'function') {
-          LumoraToast('Loaded: ' + title);
+        // Jump to bookmark position
+        function setCurrentTime(position) {
+            if (!Number.isFinite(position) || position < 0) return;
+
+            if (player) {
+                player.currentTime(position);
+                player.play().catch(function () { });
+            } else {
+                videoElement.currentTime = position;
+                videoElement.play().catch(function () { });
+            }
         }
-      });
+
+        // Save bookmark position through the existing MVC form
+        const bookmarkForm = document.getElementById('bookmarkForm');
+        const bookmarkPosition =
+            document.getElementById('bookmarkPosition');
+
+        if (bookmarkForm && bookmarkPosition) {
+            bookmarkForm.addEventListener('submit', function () {
+                bookmarkPosition.value =
+                    Math.floor(getCurrentTime()).toString();
+            });
+        }
+
+        // Jump to saved bookmarks
+        document.querySelectorAll('.jump-bookmark').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const position = Number(
+                    button.getAttribute('data-position')
+                );
+
+                if (Number.isFinite(position) && position >= 0) {
+                    setCurrentTime(position);
+                }
+            });
+        });
     });
-
-    // 3. Timestamped Note Taker
-    const noteForm = document.getElementById('noteForm');
-    const noteInput = document.getElementById('noteInput');
-    const notesList = document.getElementById('notesList');
-
-    if (noteForm && noteInput && notesList) {
-      noteForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const text = noteInput.value.trim();
-        if (!text) return;
-
-        let timeFormatted = '04:25';
-        if (player) {
-          const totalSec = Math.floor(player.currentTime());
-          const mins = Math.floor(totalSec / 60);
-          const secs = totalSec % 60;
-          timeFormatted = `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
-        }
-
-        const noteCard = document.createElement('div');
-        noteCard.className = 'p-3 bg-white rounded-3 border-lumora-subtle mb-2 shadow-subtle';
-        noteCard.innerHTML = `
-          <div class="d-flex justify-content-between align-items-center mb-1">
-            <span class="badge badge-gold cursor-pointer" onclick="jumpToTime('${timeFormatted}')">
-              <i class="bi bi-play-circle me-1"></i>${timeFormatted}
-            </span>
-            <button class="btn btn-link btn-sm text-muted p-0" onclick="this.closest('.p-3').remove()"><i class="bi bi-trash3"></i></button>
-          </div>
-          <p class="small text-lumora-charcoal mb-0">${text}</p>
-        `;
-
-        notesList.prepend(noteCard);
-        noteInput.value = '';
-        if (typeof LumoraToast === 'function') {
-          LumoraToast('Note recorded at ' + timeFormatted);
-        }
-      });
-    }
-
-    // 4. Bookmark Timestamp Feature
-    const addBookmarkBtn = document.getElementById('addBookmarkBtn');
-    const bookmarksList = document.getElementById('bookmarksList');
-
-    if (addBookmarkBtn && bookmarksList) {
-      addBookmarkBtn.addEventListener('click', function () {
-        let timeFormatted = '08:40';
-        if (player) {
-          const totalSec = Math.floor(player.currentTime());
-          const mins = Math.floor(totalSec / 60);
-          const secs = totalSec % 60;
-          timeFormatted = `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
-        }
-
-        const bookmarkItem = document.createElement('li');
-        bookmarkItem.className = 'list-group-item d-flex justify-content-between align-items-center small py-2';
-        bookmarkItem.innerHTML = `
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-bookmark-fill text-lumora-champagne-dark"></i>
-            <span>Architecture Key Concept Marker</span>
-          </div>
-          <span class="badge badge-gold cursor-pointer" onclick="jumpToTime('${timeFormatted}')">${timeFormatted}</span>
-        `;
-        bookmarksList.prepend(bookmarkItem);
-
-        if (typeof LumoraToast === 'function') {
-          LumoraToast('Bookmark created at ' + timeFormatted);
-        }
-      });
-    }
-
-    // Helper to jump player time
-    window.jumpToTime = function (timeStr) {
-      if (!player) return;
-      const parts = timeStr.split(':');
-      const seconds = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-      player.currentTime(seconds);
-      player.play();
-    };
-
-    // 5. Interactive Section Quiz Assessment Logic
-    const quizForm = document.getElementById('assessmentQuizForm');
-    const quizResultCard = document.getElementById('quizResultCard');
-
-    if (quizForm && quizResultCard) {
-      quizForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        // Correct answers simulation
-        const answers = {
-          q1: 'b', // PACELC
-          q2: 'c', // Outbox Pattern
-          q3: 'a'  // Idempotency Key
-        };
-
-        let score = 0;
-        let total = 3;
-
-        const q1Val = (quizForm.querySelector('input[name="q1"]:checked') || {}).value;
-        const q2Val = (quizForm.querySelector('input[name="q2"]:checked') || {}).value;
-        const q3Val = (quizForm.querySelector('input[name="q3"]:checked') || {}).value;
-
-        if (q1Val === answers.q1) score++;
-        if (q2Val === answers.q2) score++;
-        if (q3Val === answers.q3) score++;
-
-        const percent = Math.round((score / total) * 100);
-
-        quizResultCard.classList.remove('d-none');
-        const scoreElem = document.getElementById('quizScoreText');
-        if (scoreElem) {
-          scoreElem.textContent = `${score}/${total} (${percent}%)`;
-        }
-
-        const verdictBadge = document.getElementById('quizVerdictBadge');
-        if (verdictBadge) {
-          if (percent >= 66) {
-            verdictBadge.textContent = 'PASSED & CERTIFIED';
-            verdictBadge.className = 'badge badge-gold';
-          } else {
-            verdictBadge.textContent = 'REVIEW REQUIRED';
-            verdictBadge.className = 'badge badge-slate';
-          }
-        }
-
-        window.scrollTo({ top: quizResultCard.offsetTop - 80, behavior: 'smooth' });
-
-        if (typeof LumoraToast === 'function') {
-          LumoraToast(`Quiz graded: ${score}/${total} Correct (${percent}%)`);
-        }
-      });
-    }
-  });
 })();

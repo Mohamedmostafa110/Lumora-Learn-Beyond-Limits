@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "My Quizzes";
+    Layout = "~/Views/Shared/_StudentLayout.cshtml";
 }
 
 <div class="container py-5">
@@ -39,6 +40,21 @@
                                 Attempts: @quiz.AttemptsCount
                             </p>
 
+                            @if (quiz.IsPassed)
+                            {
+                                <span class="badge bg-success">Passed</span>
+                            }
+                            else if (quiz.AttemptsCount > 0)
+                            {
+                                <span class="badge bg-warning text-dark">
+                                    Not Passed - Try Again
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Not Started</span>
+                            }
+
                             @if (quiz.BestScore.HasValue)
                             {
                                 <p>
@@ -50,7 +66,7 @@
                                asp-action="TakeQuiz"
                                asp-route-id="@quiz.QuizId"
                                class="btn btn-primary w-100">
-                                Start Quiz
+                                @(quiz.IsPassed ? "Retake Quiz" : "Start Quiz")
                             </a>
                         </div>
                     </div>
