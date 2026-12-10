@@ -1,0 +1,241 @@
+﻿@using Lumora.Web.ViewModels.Admin
+@using Lumora.Models.Enums
+@model TaxonomyAndCouponsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Taxonomy & Coupons Governance";
+    ViewData["TopbarTitle"] = "Taxonomy, Tags & Commercial Discount Governance";
+}
+
+<main class="dashboard-content">
+    @if (TempData["SuccessMessage"] is string successMsg)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+            @successMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMsg)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            @errorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+        <div>
+            <h2 class="h3 fw-bold text-lumora-midnight mb-1 font-heading">Taxonomy &amp; Promotional Engine Governance</h2>
+            <p class="text-muted small mb-0">Control architectural discipline categories, search indexing tags, and enterprise discount coupon rules.</p>
+        </div>
+        <button type="button" class="btn btn-cta btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+            <i class="bi bi-plus-circle me-1"></i>New Category Track
+        </button>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Categories & Skill Tags (6 Cols) -->
+        <div class="col-lg-6">
+            <!-- Categories Table -->
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                    <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">
+                        <i class="bi bi-grid-fill text-lumora-champagne-dark me-2"></i>Architectural Disciplines (@Model.Categories.Count Tracks)
+                    </h5>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle small">
+                        <thead>
+                            <tr>
+                                <th>Track Name</th>
+                                <th>Slug</th>
+                                <th>Courses</th>
+                                <th class="text-end">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Categories.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-3">No categories found.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var category in Model.Categories)
+                                {
+                                    var isActive = string.Equals(category.Status, "Active", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(category.Status);
+                                    <tr>
+                                        <td><strong class="text-lumora-midnight font-heading">@category.Name</strong></td>
+                                        <td><code>@category.Name.Trim().ToLowerInvariant().Replace(" ", "-")</code></td>
+                                        <td><strong>@category.CoursesCount</strong></td>
+                                        <td class="text-end">
+                                            <span class="badge @(isActive ? "badge-gold" : "badge-slate")">
+                                                @(string.IsNullOrWhiteSpace(category.Status) ? "ACTIVE" : category.Status.ToUpperInvariant())
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Skill Tags Cloud Manager -->
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm">
+                <h5 class="fw-bold text-lumora-midnight mb-2 font-heading">
+                    <i class="bi bi-tags text-lumora-champagne-dark me-2"></i>Search Indexing &amp; Skill Tags (@Model.Tags.Count)
+                </h5>
+                <p class="small text-muted mb-3">Managed architectural tags applied across curriculum search queries and search suggestions.</p>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (Model.Tags.Count == 0)
+                    {
+                        <span class="text-muted small">No skill tags available yet.</span>
+                    }
+                    else
+                    {
+                        @foreach (var tag in Model.Tags)
+                        {
+                            <span class="badge badge-navy">@tag.Name (@tag.TaggedCoursesCount)</span>
+                        }
+                    }
+                </div>
+
+                <form asp-controller="AdminTaxonomyAndCoupons" asp-action="AddTag" method="post" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" name="tagName" class="form-control form-control-sm" placeholder="Add new skill tag (e.g. #azure-frontdoor)" required />
+                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">+ Add Tag</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Column: Coupons & Discounts (6 Cols) -->
+        <div class="col-lg-6">
+            <!-- Active Coupons List -->
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                    <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">
+                        <i class="bi bi-percent text-lumora-champagne-dark me-2"></i>Promotional Vouchers (@Model.Coupons.Count)
+                    </h5>
+                </div>
+
+                <div class="d-flex flex-column gap-2 mb-3">
+                    @if (Model.Coupons.Count == 0)
+                    {
+                        <div class="text-center text-muted small py-3">No promotional vouchers found.</div>
+                    }
+                    else
+                    {
+                        @foreach (var coupon in Model.Coupons)
+                        {
+                            var isActive = string.Equals(coupon.Status, nameof(CouponStatus.Active), StringComparison.OrdinalIgnoreCase);
+                            var discountLabel = string.Equals(coupon.DiscountType, nameof(DiscountType.Percentage), StringComparison.OrdinalIgnoreCase)
+                                ? $"{coupon.DiscountValue:0.##}% OFF"
+                                : $"{coupon.DiscountValue:0.##} OFF";
+                            var nextStatus = isActive ? CouponStatus.Disabled : CouponStatus.Active;
+
+                            <div class="p-3 bg-lumora-ivory rounded-3 border-lumora-subtle d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <code class="fw-bold text-lumora-midnight fs-6">@coupon.Code</code>
+                                        <span class="badge @(isActive ? "badge-gold" : "badge-slate")">@discountLabel</span>
+                                    </div>
+                                    <small class="text-muted">
+                                        @coupon.ValidFrom.ToString("MMM dd, yyyy") - @coupon.ValidTo.ToString("MMM dd, yyyy") &bull; @coupon.UsedCount used
+                                    </small>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge @(isActive ? "badge-gold" : "badge-slate")">@coupon.Status.ToUpperInvariant()</span>
+                                    <form asp-controller="AdminTaxonomyAndCoupons" asp-action="ToggleCouponStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="couponId" value="@coupon.CouponId" />
+                                        <input type="hidden" name="newStatus" value="@nextStatus" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                            @(isActive ? "Disable" : "Enable")
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <!-- Create New Coupon Form -->
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm">
+                <h5 class="fw-bold text-lumora-midnight mb-2 font-heading">Configure New Promotional Voucher</h5>
+                <p class="small text-muted mb-3">Deploy discount codes and save them directly to the platform database.</p>
+
+                <form asp-controller="AdminTaxonomyAndCoupons" asp-action="CreateCoupon" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label">Voucher Hash Code</label>
+                        <input type="text" name="code" class="form-control form-control-sm text-uppercase" placeholder="e.g. ENTERPRISE-LEAD-25" required />
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Discount Type</label>
+                            <select name="discountType" class="form-select form-select-sm">
+                                <option value="@DiscountType.Percentage" selected>Percentage (%)</option>
+                                <option value="@DiscountType.FixedAmount">Fixed Amount</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Discount Value</label>
+                            <input type="number" step="0.01" min="0.01" name="discountValue" class="form-control form-control-sm" placeholder="25" required />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Valid From</label>
+                            <input type="date" name="validFrom" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Expiration Date</label>
+                            <input type="date" name="validTo" value="@DateTime.UtcNow.AddMonths(1).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-cta btn-sm w-100">
+                        <i class="bi bi-check2-circle me-1"></i>Deploy Promotional Voucher
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-lumora-midnight font-heading">Add Architectural Discipline Track</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="AdminTaxonomyAndCoupons" asp-action="AddCategory" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label">Track Name</label>
+                        <input type="text" name="categoryName" class="form-control" placeholder="e.g. Embedded &amp; Edge Systems" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Track Overview Summary (Optional)</label>
+                        <textarea name="description" class="form-control" rows="3" placeholder="Brief explanation of architectural competencies covered..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-cta btn-sm">Create Track</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

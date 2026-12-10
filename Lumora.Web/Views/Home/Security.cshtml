@@ -1,0 +1,32 @@
+@{
+    ViewData["Title"] = "Security & Compliance";
+}
+
+<main class="py-5 bg-lumora-ivory">
+    <div class="container px-lg-5" style="max-width: 900px;">
+        <span class="badge badge-gold mb-2">TRUST &amp; ARCHITECTURE</span>
+        <h1 class="display-6 fw-bold text-lumora-midnight font-heading mb-3">Security &amp; Compliance</h1>
+        <p class="text-muted small mb-4">How LUMORA protects learner data and platform access</p>
+
+        <div class="card p-4 p-md-5 border-lumora-subtle bg-white shadow-sm d-flex flex-column gap-4">
+            <section>
+                <h5 class="fw-bold text-lumora-midnight font-heading">1. Identity &amp; Role-Based Access Control</h5>
+                <p class="small text-muted mb-0">
+                    Authentication uses ASP.NET Core Identity with strong password complexity, salted password hashing, <code>HttpOnly</code> cookies, anti-forgery tokens, automatic lockout protection, and server-side RBAC enforcement.
+                </p>
+            </section>
+            <section>
+                <h5 class="fw-bold text-lumora-midnight font-heading">2. Secure Media Streaming</h5>
+                <p class="small text-muted mb-0">
+                    Course lecture videos are hosted in cloud media storage and delivered via time-limited signed streaming URLs restricted to enrolled students and QA reviewers.
+                </p>
+            </section>
+            <section>
+                <h5 class="fw-bold text-lumora-midnight font-heading">3. Verifiable Credentials</h5>
+                <p class="small text-muted mb-0">
+                    Completed enrollments automatically issue unique certificate ledger IDs verifiable via our <a asp-controller="Verification" asp-action="Index" class="fw-semibold text-lumora-champagne-dark">Public Credential Verification</a> portal.
+                </p>
+            </section>
+        </div>
+    </div>
+</main>

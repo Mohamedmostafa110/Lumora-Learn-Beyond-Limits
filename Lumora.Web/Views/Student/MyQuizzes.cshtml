@@ -1,0 +1,66 @@
+﻿@model List<Lumora.Web.Controllers.StudentQuizCardViewModel>
+
+@{
+    ViewData["Title"] = "My Quizzes";
+}
+
+<div class="container py-5">
+    <h2 class="mb-4">My Quizzes</h2>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            You don't have any available quizzes yet.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var quiz in Model)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">@quiz.Title</h5>
+
+                            <p class="text-muted mb-2">
+                                @quiz.CourseTitle
+                            </p>
+
+                            <p>
+                                Section: @quiz.SectionTitle
+                            </p>
+
+                            <p>
+                                Passing Score: @quiz.PassingScore%
+                            </p>
+
+                            <p>
+                                Attempts: @quiz.AttemptsCount
+                            </p>
+
+                            @if (quiz.BestScore.HasValue)
+                            {
+                                <p>
+                                    Best Score: @quiz.BestScore%
+                                </p>
+                            }
+
+                            <a asp-controller="Student"
+                               asp-action="TakeQuiz"
+                               asp-route-id="@quiz.QuizId"
+                               class="btn btn-primary w-100">
+                                Start Quiz
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <a asp-action="QuizHistory"
+       class="btn btn-outline-secondary mt-4">
+        View Quiz History
+    </a>
+</div>

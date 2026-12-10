@@ -1,0 +1,216 @@
+﻿@model Lumora.Web.ViewModels.EngagementQnaViewModel
+@using Lumora.Core.DTOs.Engagement
+@{
+    ViewData["Title"] = "Student&Questions";
+    Layout = "_InstructorLayout";
+}
+
+<div class="dashboard-wrapper">
+    <div class="dashboard-main">
+
+        @section Topbar {
+            <header class="dashboard-topbar">
+                <!-- محتوى الهيدر الخاص بالصفحة دي -->
+            </header>
+        }
+
+        <main class="dashboard-content">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+                <div>
+                    <h2 class="h3 fw-bold text-lumora-midnight mb-1 font-heading">Mentorship Threads &amp; Announcements</h2>
+                    <p class="text-muted small mb-0">Reply directly to student architectural inquiries, broadcast masterclass announcements, and review quiz submissions.</p>
+                </div>
+                <button class="btn btn-cta btn-sm" data-bs-toggle="modal" data-bs-target="#announcementModal">
+                    <i class="bi bi-megaphone-fill me-1"></i>Broadcast Announcement
+                </button>
+            </div>
+
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success small">@TempData["Success"]</div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger small">@TempData["Error"]</div>
+            }
+
+            <div class="row g-4">
+                <!-- Left Column: Q&A Threads (7 Cols) -->
+                <div class="col-lg-7">
+                    <div class="card p-4 border-lumora-subtle bg-white shadow-sm mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                            <h5 class="fw-bold mb-0 font-heading">Student Architectural Questions</h5>
+                            <div class="d-flex gap-1">
+                                <a asp-controller="Instructor" asp-action="EngagementQna" asp-route-filter="unanswered"
+                                   class="btn btn-sm btn-outline-primary @(Model.OnlyUnanswered ? "active" : "")">Unanswered (@Model.UnansweredCount)</a>
+                                <a asp-controller="Instructor" asp-action="EngagementQna"
+                                   class="btn btn-sm btn-outline-primary @(!Model.OnlyUnanswered ? "active" : "")">All (@Model.TotalThreads)</a>
+                            </div>
+                        </div>
+
+                        @if (!Model.Threads.Any())
+                        {
+                            <div class="alert alert-info small mb-0">
+                                @(Model.OnlyUnanswered ? "No unanswered questions right now." : "No student questions yet.")
+                            </div>
+                        }
+                        else
+                        {
+                            foreach (var thread in Model.Threads)
+                            {
+                                <div class="p-3 bg-lumora-ivory rounded-3 border-lumora-subtle mb-3">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="avatar-circle avatar-circle-sm">@thread.StudentInitials</div>
+                                            <div>
+                                                <strong class="small text-lumora-midnight">@thread.StudentName</strong>
+                                                <div class="small text-muted">@thread.CourseTitle &bull; @thread.CreatedAtDisplay</div>
+                                            </div>
+                                        </div>
+                                        @if (thread.IsAnswered)
+                                        {
+                                            <span class="badge badge-navy">ANSWERED</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-gold">NEEDS ANSWER</span>
+                                        }
+                                    </div>
+                                    <p class="small text-muted mb-2">@thread.Body</p>
+
+                                    @foreach (var answer in thread.Answers)
+                                    {
+                                        <div class="border-start border-3 ps-2 mb-2">
+                                            <div class="small fw-semibold text-lumora-midnight">@answer.InstructorName</div>
+                                            <div class="small text-muted">@answer.Body</div>
+                                        </div>
+                                    }
+
+                                    <form asp-controller="Instructor" asp-action="PostAnswer" method="post">
+                                        <input type="hidden" name="QuestionThreadId" value="@thread.QuestionThreadId" />
+                                        <div class="input-group input-group-sm mb-2">
+                                            <textarea name="Body" class="form-control" rows="2" placeholder="Write your architectural guidance..." required></textarea>
+                                        </div>
+                                        <div class="text-end">
+                                            <button type="submit" class="btn btn-cta btn-sm">
+                                                <i class="bi bi-reply-fill me-1"></i>Post Answer
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <!-- Right Column: Student Quiz Submissions Table (5 Cols) -->
+                <div class="col-lg-5">
+                    <div class="card p-4 border-lumora-subtle bg-white shadow-sm mb-4">
+                        <h5 class="fw-bold text-lumora-midnight mb-3 pb-2 border-bottom border-lumora-subtle font-heading">
+                            Recent Section Assessment Grades
+                        </h5>
+
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle small">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Quiz</th>
+                                        <th>Score</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (!Model.RecentAttempts.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="4" class="text-muted text-center">No quiz submissions yet.</td>
+                                        </tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var attempt in Model.RecentAttempts)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <strong class="text-lumora-midnight">@attempt.StudentName</strong>
+                                                </td>
+                                                <td>@attempt.QuizTitle</td>
+                                                <td>
+                                                    <strong class="@(attempt.IsPassed ? "text-lumora-champagne-dark" : "text-danger")">@attempt.Score.ToString("0")%</strong>
+                                                </td>
+                                                <td>
+                                                    @if (attempt.IsPassed)
+                                                    {
+                                                        <span class="badge badge-gold">PASSED</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge badge-error">RETAKE</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <div class="modal fade" id="announcementModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold text-lumora-midnight font-heading">
+                            Broadcast Announcement to Enrolled Engineers
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form asp-controller="Instructor" asp-action="BroadcastAnnouncement" method="post">
+                        <div class="modal-body p-4">
+                            <div class="mb-3">
+                                <label class="form-label">Select Masterclass</label>
+                                <select name="CourseId" class="form-select form-select-sm" required>
+                                    @if (!Model.Courses.Any())
+                                    {
+                                        <option value="">No courses available</option>
+                                    }
+                                    else
+                                    {
+                                        foreach (var course in Model.Courses)
+                                        {
+                                            <option value="@course.Value">@course.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="annTitle" class="form-label">Announcement Title</label>
+                                <input type="text" class="form-control" id="annTitle" name="Title" placeholder="e.g. New Capstone ADR Template & Live Office Hours Tomorrow" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="annBody" class="form-label">Announcement Content</label>
+                                <textarea class="form-control" id="annBody" name="Body" rows="4" placeholder="Write message to all enrolled students..." required></textarea>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="emailDispatch" name="SendEmail" value="true" checked />
+                                <label class="form-check-label small text-muted" for="emailDispatch">
+                                    Also send instant email notification to student inboxes
+                                </label>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-cta btn-sm">Broadcast to Students</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <!-- [MVC LAYOUT: _AnnouncementModal End] -->
+
+    </div>
+</div>

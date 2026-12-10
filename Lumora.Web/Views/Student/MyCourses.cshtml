@@ -1,0 +1,114 @@
+﻿@model IReadOnlyList<Lumora.DTOs.Student.StudentCourseDto>
+
+@{
+    ViewData["Title"] = "My Courses";
+    Layout = "~/Views/Shared/_StudentLayout.cshtml";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">My Courses</h2>
+        <p class="text-muted">Track your learning progress and continue your courses.</p>
+    </div>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card border-0 shadow-sm p-5 text-center">
+            <h5 class="mb-2">No courses yet</h5>
+
+            <p class="text-muted mb-3">
+                You haven't enrolled in any courses yet.
+            </p>
+
+            <a asp-controller="Catalog"
+               asp-action="Index"
+               class="btn btn-primary">
+                Explore Courses
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+
+            @foreach (var course in Model)
+            {
+                <div class="col-md-6 col-xl-4">
+
+                    <div class="card h-100 border-0 shadow-sm">
+
+                        <div class="card-body p-4">
+
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+
+                                <span class="badge bg-primary-subtle text-primary">
+                                    @course.Difficulty
+                                </span>
+
+                                <span class="badge bg-light text-dark">
+                                    @course.Status
+                                </span>
+
+                            </div>
+
+                            <h5 class="fw-bold mb-3">
+                                @course.Title
+                            </h5>
+
+                            <div class="d-flex justify-content-between mb-2">
+
+                                <span class="text-muted small">
+                                    Course Progress
+                                </span>
+
+                                <span class="fw-semibold small">
+                                    @course.ProgressPercentage%
+                                </span>
+
+                            </div>
+
+                            <div class="progress mb-3" style="height: 8px;">
+
+                                <div class="progress-bar"
+                                     role="progressbar"
+                                     style="width: @($"{course.ProgressPercentage}%")"
+                                     aria-valuenow="@course.ProgressPercentage"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                </div>
+
+                            </div>
+
+                            <p class="text-muted small mb-3">
+                                @course.CompletedLessons of @course.TotalLessons lessons completed
+                            </p>
+
+                            <hr />
+
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+
+                                <small class="text-muted">
+                                    Enrolled: @course.EnrolledAt.ToShortDateString()
+                                </small>
+
+                            </div>
+
+                            <a asp-controller="Student"
+                               asp-action="ContinueLecture"
+                               asp-route-courseId="@course.CourseId"
+                               class="btn btn-primary w-100">
+                                <i class="bi bi-play-circle me-2"></i>
+                                Continue Learning
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+            }
+        </div>
+    }
+
+</div>

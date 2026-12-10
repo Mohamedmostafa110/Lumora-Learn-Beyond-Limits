@@ -1,0 +1,167 @@
+﻿@using Lumora.Web.ViewModels.Admin
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin Governance Console";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+<main class="dashboard-content">
+    <!-- Dashboard Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+        <div>
+            <h2 class="h3 fw-bold text-lumora-midnight mb-1 font-heading">Enterprise Governance Dashboard</h2>
+            <p class="text-muted small mb-0">Platform-wide health telemetry, curriculum approval queues, and cryptographic certificate issuance oversight.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="AdminCourseApprovals" asp-action="Index" class="btn btn-cta btn-sm">
+                <i class="bi bi-shield-check me-1"></i>Review Pending Courses (@Model.Summary.PendingQaQueueCount)
+            </a>
+        </div>
+    </div>
+
+    <!-- Master Platform KPI Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted text-uppercase fw-bold letter-spacing-1">Total Learners</small>
+                        <div class="kpi-value">@Model.Summary.TotalLearners.ToString("N0")</div>
+                        <span class="kpi-trend"><i class="bi bi-arrow-up-right"></i>+@Model.Summary.LearnersGrowthPercentage.ToString("0.0")% Growth</span>
+                    </div>
+                    <div class="kpi-icon-box">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted text-uppercase fw-bold letter-spacing-1">Live Curricula</small>
+                        <div class="kpi-value">@Model.Summary.LiveCurriculaCount.ToString("N0")</div>
+                        <span class="kpi-trend"><i class="bi bi-check-circle"></i>Across @Model.Summary.TracksCount Tracks</span>
+                    </div>
+                    <div class="kpi-icon-box">
+                        <i class="bi bi-collection-play-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted text-uppercase fw-bold letter-spacing-1">Verifiable Certs</small>
+                        <div class="kpi-value">@Model.Summary.VerifiableCertsCount.ToString("N0")</div>
+                        <span class="kpi-trend"><i class="bi bi-patch-check-fill"></i>100% Stamped</span>
+                    </div>
+                    <div class="kpi-icon-box">
+                        <i class="bi bi-award-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted text-uppercase fw-bold letter-spacing-1">Pending QA Queue</small>
+                        <div class="kpi-value">@Model.Summary.PendingQaQueueCount</div>
+                        <span class="kpi-trend"><i class="bi bi-hourglass-split"></i>@(Model.Summary.PendingQaQueueCount > 0 ? "Action Required" : "Queue Clear")</span>
+                    </div>
+                    <div class="kpi-icon-box">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Telemetry Charts (Line & Doughnut) -->
+    <div class="row g-4 mb-4">
+        <!-- Growth Chart (8 Cols) -->
+        <div class="col-lg-8">
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                    <div>
+                        <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">Platform Growth &amp; Verifiable Certs Issuance</h5>
+                        <small class="text-muted">Trailing 7 Months Telemetry</small>
+                    </div>
+                    <span class="badge badge-gold">NAVY &bull; GOLD TELEMETRY</span>
+                </div>
+                <div style="height: 290px;">
+                    <canvas id="adminPlatformGrowthChart" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
+                        labels = Model.MonthlyGrowth.Select(m => m.MonthLabel),
+                        learners = Model.MonthlyGrowth.Select(m => m.ActiveLearners),
+                        certs = Model.MonthlyGrowth.Select(m => m.IssuedCertificates) })"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Breakdown Doughnut (4 Cols) -->
+        <div class="col-lg-4">
+            <div class="card p-4 border-lumora-subtle bg-white shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+                    <div>
+                        <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">Users by Role</h5>
+                        <small class="text-muted">Active Platform Distribution</small>
+                    </div>
+                </div>
+                <div style="height: 290px;">
+                    <canvas id="adminUserRoleDoughnut" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
+                        labels = Model.RoleDistribution.Select(r => r.RoleName + " (" + r.Percentage + "%)"),
+                        values = Model.RoleDistribution.Select(r => r.Count) })"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Audit Events Table -->
+    <div class="card p-4 border-lumora-subtle bg-white shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-lumora-subtle">
+            <h5 class="fw-bold text-lumora-midnight mb-0 font-heading">Real-Time Platform Governance Audit Events</h5>
+            <span class="badge badge-navy">EVENT STREAM LOG</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle small">
+                <thead>
+                    <tr>
+                        <th>Event ID</th>
+                        <th>Action Type</th>
+                        <th>Target Resource</th>
+                        <th>Actor / Initiator</th>
+                        <th>Timestamp</th>
+                        <th class="text-end">Audit Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.RecentAuditLogs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">No recent governance audit events recorded.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var log in Model.RecentAuditLogs)
+                        {
+                            <tr>
+                                <td><code>@log.EventId</code></td>
+                                <td><span class="badge badge-gold">@log.ActionType</span></td>
+                                <td><strong>@log.TargetResource</strong></td>
+                                <td>@log.Actor</td>
+                                <td>@log.Timestamp.ToString("MMM dd, yyyy • HH:mm") UTC</td>
+                                <td class="text-end"><span class="badge badge-gold">@log.Status</span></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
