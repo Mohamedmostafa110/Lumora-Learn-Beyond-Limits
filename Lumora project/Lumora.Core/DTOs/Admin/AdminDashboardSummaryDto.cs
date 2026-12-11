@@ -7,6 +7,7 @@ namespace Lumora.Core.DTOs.Admin
     public class AdminDashboardSummaryDto
     {
         public int TotalLearners { get; set; }
+        public int NewLearnersThisMonth { get; set; }
         public double LearnersGrowthPercentage { get; set; }
         public int LiveCurriculaCount { get; set; }
         public int TracksCount { get; set; }

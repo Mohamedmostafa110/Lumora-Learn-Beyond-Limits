@@ -26,7 +26,7 @@
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Total Learners</small>
                         <div class="kpi-value">@Model.Summary.TotalLearners.ToString("N0")</div>
-                        <span class="kpi-trend"><i class="bi bi-arrow-up-right"></i>+@Model.Summary.LearnersGrowthPercentage.ToString("0.0")% Growth</span>
+                        <span class="kpi-trend"><i class="bi bi-arrow-up-right"></i>+@Model.Summary.NewLearnersThisMonth This Month</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-people-fill"></i>
@@ -41,7 +41,7 @@
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Live Curricula</small>
                         <div class="kpi-value">@Model.Summary.LiveCurriculaCount.ToString("N0")</div>
-                        <span class="kpi-trend"><i class="bi bi-check-circle"></i>Across @Model.Summary.TracksCount Tracks</span>
+                        <span class="kpi-trend"><i class="bi bi-check-circle"></i>Across @Model.Summary.TracksCount Categories</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-collection-play-fill"></i>
@@ -71,7 +71,7 @@
                     <div>
                         <small class="text-muted text-uppercase fw-bold letter-spacing-1">Pending QA Queue</small>
                         <div class="kpi-value">@Model.Summary.PendingQaQueueCount</div>
-                        <span class="kpi-trend"><i class="bi bi-hourglass-split"></i>@(Model.Summary.PendingQaQueueCount > 0 ? "Action Required" : "Queue Clear")</span>
+                        <span class="kpi-trend"><i class="bi bi-hourglass-split"></i>@(Model.Summary.PendingQaQueueCount > 0 ? "Action Required" : "All Clear")</span>
                     </div>
                     <div class="kpi-icon-box">
                         <i class="bi bi-shield-exclamation"></i>
@@ -94,10 +94,7 @@
                     <span class="badge badge-gold">NAVY &bull; GOLD TELEMETRY</span>
                 </div>
                 <div style="height: 290px;">
-                    <canvas id="adminPlatformGrowthChart" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
-                        labels = Model.MonthlyGrowth.Select(m => m.MonthLabel),
-                        learners = Model.MonthlyGrowth.Select(m => m.ActiveLearners),
-                        certs = Model.MonthlyGrowth.Select(m => m.IssuedCertificates) })"></canvas>
+                    <canvas id="adminPlatformGrowthChart"></canvas>
                 </div>
             </div>
         </div>
@@ -112,9 +109,7 @@
                     </div>
                 </div>
                 <div style="height: 290px;">
-                    <canvas id="adminUserRoleDoughnut" data-chart="@System.Text.Json.JsonSerializer.Serialize(new {
-                        labels = Model.RoleDistribution.Select(r => r.RoleName + " (" + r.Percentage + "%)"),
-                        values = Model.RoleDistribution.Select(r => r.Count) })"></canvas>
+                    <canvas id="adminUserRoleDoughnut"></canvas>
                 </div>
             </div>
         </div>
@@ -150,12 +145,18 @@
                     {
                         @foreach (var log in Model.RecentAuditLogs)
                         {
+                            var typeBadge = log.ActionType switch
+                            {
+                                "CERTIFICATE_STAMPED" => "badge badge-navy",
+                                var t when t.EndsWith("APPROVED") => "badge badge-gold",
+                                _ => "badge badge-error"
+                            };
                             <tr>
                                 <td><code>@log.EventId</code></td>
-                                <td><span class="badge badge-gold">@log.ActionType</span></td>
+                                <td><span class="@typeBadge">@log.ActionType</span></td>
                                 <td><strong>@log.TargetResource</strong></td>
                                 <td>@log.Actor</td>
-                                <td>@log.Timestamp.ToString("MMM dd, yyyy • HH:mm") UTC</td>
+                                <td>@log.Timestamp.ToString("MMM dd, yyyy") &bull; @log.Timestamp.ToString("HH:mm") UTC</td>
                                 <td class="text-end"><span class="badge badge-gold">@log.Status</span></td>
                             </tr>
                         }
@@ -165,3 +166,75 @@
         </div>
     </div>
 </main>
+
+@section Scripts {
+    <script>
+        /* global Chart */
+        (function () {
+            if (typeof Chart === 'undefined') return;
+
+            var labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyGrowth.Select(m => m.MonthLabel)));
+            var newLearners = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyGrowth.Select(m => m.ActiveLearners)));
+            var certsIssued = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyGrowth.Select(m => m.IssuedCertificates)));
+
+            var growthCanvas = document.getElementById('adminPlatformGrowthChart');
+            if (growthCanvas) {
+                new Chart(growthCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'New Learners',
+                                data: newLearners,
+                                borderColor: '#D6B779',
+                                backgroundColor: 'rgba(214,183,121,0.12)',
+                                fill: true,
+                                tension: 0.4
+                            },
+                            {
+                                label: 'Certificates Issued',
+                                data: certsIssued,
+                                borderColor: '#14243A',
+                                borderDash: [6, 4],
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { precision: 0 } }
+                        }
+                    }
+                });
+            }
+
+            var roleLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RoleDistribution.Select(r => r.RoleName)));
+            var roleCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RoleDistribution.Select(r => r.Count)));
+
+            var roleCanvas = document.getElementById('adminUserRoleDoughnut');
+            if (roleCanvas) {
+                new Chart(roleCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: roleLabels,
+                        datasets: [{
+                            data: roleCounts,
+                            backgroundColor: ['#14243A', '#D6B779', '#64748B'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '65%',
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            }
+        })();
+    </script>
+}

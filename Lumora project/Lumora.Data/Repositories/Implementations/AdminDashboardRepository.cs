@@ -58,6 +58,7 @@ public class AdminDashboardRepository : IAdminDashboardRepository
         return new AdminDashboardSummaryDto
         {
             TotalLearners = totalLearners,
+            NewLearnersThisMonth = currentMonthLearners,
             LearnersGrowthPercentage = growthPercentage,
             LiveCurriculaCount = liveCurriculaCount,
             TracksCount = tracksCount,
@@ -153,19 +154,56 @@ public class AdminDashboardRepository : IAdminDashboardRepository
     {
         if (take < 1) take = 10;
 
-        return await _context.ApprovalEvents
+        var approvalEvents = await _context.ApprovalEvents
             .AsNoTracking()
             .OrderByDescending(e => e.ReviewedAt)
             .Take(take)
+            .Select(e => new
+            {
+                e.CourseId,
+                e.Decision,
+                CourseTitle = e.Course.Title,
+                AdminName = e.Admin != null ? e.Admin.FullName : "Admin",
+                e.ReviewedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var certificateEvents = await _context.Certificates
+            .AsNoTracking()
+            .OrderByDescending(c => c.IssuedAt)
+            .Take(take)
+            .Select(c => new
+            {
+                c.VerificationId,
+                StudentName = c.Student.FullName,
+                CourseTitle = c.Course.Title,
+                c.IssuedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        static string ShortId(string id) => (id.Length <= 8 ? id : id[..8]).ToUpperInvariant();
+
+        return approvalEvents
             .Select(e => new GovernanceAuditLogItemDto
             {
-                EventId = e.ApprovalEventId,
-                ActionType = e.Decision.ToString(),
-                TargetResource = e.Course.Title,
-                Actor = e.Admin.FullName,
+                EventId = "APV-" + ShortId(e.CourseId),
+                ActionType = "COURSE_" + e.Decision.ToString().ToUpperInvariant(),
+                TargetResource = e.CourseTitle,
+                Actor = string.IsNullOrWhiteSpace(e.AdminName) ? "Admin" : e.AdminName,
                 Timestamp = e.ReviewedAt,
                 Status = "COMMITTED"
             })
-            .ToListAsync(cancellationToken);
+            .Concat(certificateEvents.Select(c => new GovernanceAuditLogItemDto
+            {
+                EventId = c.VerificationId,
+                ActionType = "CERTIFICATE_STAMPED",
+                TargetResource = $"{c.StudentName} · {c.CourseTitle}",
+                Actor = "Certificate Engine",
+                Timestamp = c.IssuedAt,
+                Status = "COMMITTED"
+            }))
+            .OrderByDescending(x => x.Timestamp)
+            .Take(take)
+            .ToList();
     }
 }
