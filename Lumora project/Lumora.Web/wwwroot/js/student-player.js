@@ -15,7 +15,9 @@
                 controls: true,
                 autoplay: false,
                 preload: 'metadata',
-                fluid: true,
+                fluid: false,
+                fill: true,
+                responsive: true,
                 playbackRates: [0.75, 1, 1.25, 1.5, 2],
                 controlBar: {
                     playbackRateMenuButton: true

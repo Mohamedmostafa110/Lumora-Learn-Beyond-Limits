@@ -48,15 +48,16 @@
             <div class="card border-0 shadow-sm overflow-hidden mb-4">
                 @if (!string.IsNullOrWhiteSpace(Model.VideoUrl))
                 {
-                    <video id="lumoraVideoPlayer"
-                           class="video-js vjs-big-play-centered w-100"
-                           controls
-                           preload="metadata"
-                           playsinline
-                           style="background:#08080c; max-height:480px;">
-                        <source src="@Model.VideoUrl" type="video/mp4" />
-                        Your browser does not support video playback.
-                    </video>
+                    <div class="lumora-video-stage">
+                        <video id="lumoraVideoPlayer"
+                               class="video-js vjs-big-play-centered"
+                               controls
+                               preload="metadata"
+                               playsinline>
+                            <source src="@Model.VideoUrl" type="video/mp4" />
+                            Your browser does not support video playback.
+                        </video>
+                    </div>
                 }
                 else
                 {
