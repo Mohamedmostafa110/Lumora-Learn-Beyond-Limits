@@ -38,5 +38,18 @@ namespace Lumora.Services.Interfaces
             string recipientName,
             string confirmationUrl,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sends a branded one-time verification code (OTP) email to confirm a checkout payment.
+        /// </summary>
+        Task<bool> SendPaymentOtpEmailAsync(
+            string toEmail,
+            string recipientName,
+            string otpCode,
+            decimal totalAmount,
+            string currency,
+            int courseCount,
+            int expiryMinutes = 5,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -184,5 +184,46 @@ namespace Lumora.Services.Implementations
                     .ToList()
             };
         }
+
+        public async Task DeleteDraftCourseAsync(string courseId, string instructorId)
+        {
+            var course = await _unitOfWork.Courses.GetCourseForDeletionAsync(courseId)
+                ?? throw new InvalidOperationException("Course not found.");
+
+            if (!string.Equals(course.InstructorId, instructorId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("You are not authorized to delete this course.");
+
+            if (course.Status != CourseStatus.Draft)
+                throw new InvalidOperationException("Only draft courses can be deleted.");
+
+            if (course.Enrollments.Any() || course.OrderItems.Any())
+                throw new InvalidOperationException("This course already has enrollments or orders.");
+
+            var mediaAssets = course.Lessons.SelectMany(l => l.MediaAssets).ToList();
+            if (mediaAssets.Any())
+                _unitOfWork.Repository<MediaAsset>().DeleteRange(mediaAssets);
+
+            var questions = course.Quizzes.SelectMany(q => q.Questions).ToList();
+            var options = questions.SelectMany(q => q.Options).ToList();
+            if (options.Any())
+                _unitOfWork.Repository<QuestionOption>().DeleteRange(options);
+            if (questions.Any())
+                _unitOfWork.Repository<Question>().DeleteRange(questions);
+
+            if (course.ApprovalEvents.Any())
+                _unitOfWork.Repository<ApprovalEvent>().DeleteRange(course.ApprovalEvents);
+
+            if (course.Announcements.Any())
+                _unitOfWork.Repository<Announcement>().DeleteRange(course.Announcements);
+
+            _unitOfWork.Repository<Lesson>().DeleteRange(course.Lessons);
+            _unitOfWork.Repository<Quiz>().DeleteRange(course.Quizzes);
+            _unitOfWork.Repository<Section>().DeleteRange(course.Sections);
+            _unitOfWork.Repository<CourseCategory>().DeleteRange(course.CourseCategories);
+            _unitOfWork.Repository<CourseTag>().DeleteRange(course.CourseTags);
+            _unitOfWork.Courses.Delete(course);
+
+            await _unitOfWork.CompleteAsync();
+        }
     }
 }

@@ -77,6 +77,25 @@ namespace Lumora.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<Course?> GetCourseForDeletionAsync(string courseId)
+        {
+            return await _context.Courses
+                .Include(c => c.Sections)
+                .Include(c => c.Lessons)
+                    .ThenInclude(l => l.MediaAssets)
+                .Include(c => c.Quizzes)
+                    .ThenInclude(q => q.Questions)
+                        .ThenInclude(qq => qq.Options)
+                .Include(c => c.CourseCategories)
+                .Include(c => c.CourseTags)
+                .Include(c => c.ApprovalEvents)
+                .Include(c => c.Announcements)
+                .Include(c => c.Enrollments)
+                .Include(c => c.OrderItems)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(c => c.CourseId == courseId);
+        }
+
         public async Task<IReadOnlyList<Course>> GetPendingApprovalCoursesAsync()
         {
             return await _dbSet.AsNoTracking()

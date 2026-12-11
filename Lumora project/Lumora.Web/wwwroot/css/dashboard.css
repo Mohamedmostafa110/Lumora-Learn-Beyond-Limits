@@ -354,3 +354,42 @@
     padding: 1.25rem;
   }
 }
+
+.course-action-btn {
+  width: 50px;
+  height: 50px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delete-modal {
+  border: 1px solid var(--lumora-slate-border);
+  border-radius: var(--lumora-radius-panel);
+  box-shadow: var(--lumora-shadow-lg);
+}
+
+.delete-modal-icon {
+  width: 56px;
+  height: 56px;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--lumora-error-bg);
+  color: var(--lumora-error);
+  font-size: 1.4rem;
+}
+
+.btn-delete-confirm {
+  background: var(--lumora-midnight);
+  color: #fff;
+  border: 1px solid var(--lumora-midnight);
+  border-radius: var(--lumora-radius-btn);
+}
+
+.btn-delete-confirm:hover {
+  background: var(--lumora-midnight-light);
+  color: #fff;
+}

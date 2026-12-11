@@ -8,10 +8,13 @@ namespace Lumora.DTOs.Orders
         public List<string> CourseIds { get; set; } = new();
         public string? CouponCode { get; set; }
         public string PaymentProvider { get; set; } = "Stripe (Test Mode)";
+        public string? VerificationEmail { get; set; }
+        public string? OtpCode { get; set; }
     }
 
     public class CheckoutPageDto
     {
+        public string StudentEmail { get; set; } = string.Empty;
         public List<CourseCardDto> Items { get; set; } = new();
         public decimal OriginalTotal => Items.Sum(i => i.Price);
         public decimal CourseDiscountTotal => Items.Sum(i => Math.Min(i.Price, i.Discount));

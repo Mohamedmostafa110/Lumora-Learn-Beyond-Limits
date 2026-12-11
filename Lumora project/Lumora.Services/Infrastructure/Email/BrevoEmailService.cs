@@ -137,6 +137,97 @@ namespace Lumora.Infrastructure.Email
             return SendEmailAsync(toEmail, "Verify your Lumora email address", htmlBody, recipientName, cancellationToken);
         }
 
+        public Task<bool> SendPaymentOtpEmailAsync(
+            string toEmail,
+            string recipientName,
+            string otpCode,
+            decimal totalAmount,
+            string currency,
+            int courseCount,
+            int expiryMinutes = 5,
+            CancellationToken cancellationToken = default)
+        {
+            var formattedAmount = $"${totalAmount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)} {currency}";
+            var courseLabel = courseCount == 1 ? "1 course" : $"{courseCount} courses";
+
+            var htmlBody = BuildPaymentOtpEmailHtml(
+                recipientName: recipientName,
+                otpCode: otpCode,
+                formattedAmount: formattedAmount,
+                courseLabel: courseLabel,
+                expiryMinutes: expiryMinutes);
+
+            return SendEmailAsync(
+                toEmail,
+                $"Your Lumora payment verification code: {otpCode}",
+                htmlBody,
+                recipientName,
+                cancellationToken);
+        }
+
+        private static string BuildPaymentOtpEmailHtml(
+            string recipientName,
+            string otpCode,
+            string formattedAmount,
+            string courseLabel,
+            int expiryMinutes)
+        {
+            var safeName = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(recipientName) ? "Learner" : recipientName);
+            var safeOtp = WebUtility.HtmlEncode(otpCode);
+            var safeAmount = WebUtility.HtmlEncode(formattedAmount);
+            var safeCourses = WebUtility.HtmlEncode(courseLabel);
+
+            return $"""
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8" />
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                    <title>Confirm Your Lumora Payment</title>
+                </head>
+                <body style="margin:0;padding:0;background-color:#F8F7F4;font-family:'Segoe UI',Arial,sans-serif;color:#0F172A;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
+                        <tr>
+                            <td align="center">
+                                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:12px;border:1px solid #E2E8F0;overflow:hidden;">
+                                    <tr>
+                                        <td style="background-color:#0F172A;padding:24px 32px;text-align:left;">
+                                            <span style="color:#F8F7F4;font-size:20px;font-weight:700;letter-spacing:0.5px;">LUMORA</span>
+                                            <span style="color:#C59B27;font-size:12px;display:block;margin-top:4px;">Learn Beyond Limits</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:32px;">
+                                            <h2 style="margin:0 0 12px 0;font-size:22px;color:#0F172A;">Payment Verification Code</h2>
+                                            <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">
+                                                Hi {safeName},
+                                            </p>
+                                            <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#334155;">
+                                                Use the one-time verification code below to confirm your enrollment payment of <strong>{safeAmount}</strong> for <strong>{safeCourses}</strong> on LUMORA:
+                                            </p>
+                                            <div style="margin:0 0 24px 0;text-align:center;">
+                                                <div style="display:inline-block;background-color:#F8F7F4;border:2px dashed #C59B27;border-radius:10px;padding:16px 32px;">
+                                                    <span style="font-family:'Consolas','Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#0F172A;">{safeOtp}</span>
+                                                </div>
+                                            </div>
+                                            <p style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#64748B;">
+                                                This code expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.
+                                            </p>
+                                            <hr style="border:none;border-top:1px solid #E2E8F0;margin:24px 0;" />
+                                            <p style="margin:0;font-size:12px;line-height:1.5;color:#94A3B8;">
+                                                Never share this code with anyone. If you did not initiate this checkout, you can safely ignore this email and no enrollment will be completed.
+                                            </p>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </body>
+                </html>
+                """;
+        }
+
         private static string BuildBrandedActionEmailHtml(
             string pageTitle,
             string heading,

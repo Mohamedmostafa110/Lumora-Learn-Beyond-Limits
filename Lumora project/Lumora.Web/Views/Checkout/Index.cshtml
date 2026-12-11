@@ -179,8 +179,28 @@
                 {
                   <input type="hidden" name="CourseIds" value="@item.CourseId" />
                 }
-                <input type="hidden" name="PaymentProvider" value="Simulated Card (Test Mode)" />
+                <input type="hidden" name="PaymentProvider" value="Simulated Card (OTP Verified)" />
                 <input type="hidden" name="CouponCode" id="hiddenCouponInput" value="" />
+                <input type="hidden" name="OtpCode" id="hiddenOtpInput" value="" />
+
+                <!-- Verification Email (pre-filled with logged-in student's email) -->
+                <div class="mb-3">
+                  <label for="verificationEmail" class="form-label">Email for Payment OTP</label>
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white text-lumora-slate border-lumora-subtle">
+                      <i class="bi bi-envelope"></i>
+                    </span>
+                    <input type="email"
+                           class="form-control"
+                           id="verificationEmail"
+                           name="VerificationEmail"
+                           value="@Model.StudentEmail"
+                           placeholder="you@example.com"
+                           autocomplete="email"
+                           required />
+                  </div>
+                  <div class="form-text small">We'll send a 6-digit OTP code to this email to confirm your enrollment.</div>
+                </div>
 
                 <!-- Name on Card -->
                 <div class="mb-3">
@@ -200,7 +220,7 @@
                 </div>
 
                 <!-- Expiry & CVC -->
-                <div class="row g-2 mb-4">
+                <div class="row g-2 mb-3">
                   <div class="col-6">
                     <label for="cardExp" class="form-label">Expiry (MM/YY)</label>
                     <input type="text" class="form-control form-control-sm" id="cardExp" value="12/28" required />
@@ -211,14 +231,16 @@
                   </div>
                 </div>
 
+                <div id="checkoutEmailFeedback" class="alert alert-danger small py-2 mb-3 d-none" role="alert"></div>
+
                 <!-- Submit Payment CTA -->
-                <button type="submit" class="btn btn-cta w-100 py-2 fs-6 mb-3">
-                  <i class="bi bi-lock-fill me-2"></i><span id="completeOrderBtnText">Complete Test Enrollment ($@subTotal.ToString("N2", CultureInfo.InvariantCulture))</span>
+                <button type="submit" id="completeOrderBtn" class="btn btn-cta w-100 py-2 fs-6 mb-3">
+                  <i class="bi bi-shield-lock-fill me-2"></i><span id="completeOrderBtnText">Complete Test Enrollment ($@subTotal.ToString("N2", CultureInfo.InvariantCulture))</span>
                 </button>
               </form>
 
               <div class="d-flex flex-column gap-2 text-center text-muted small border-top border-lumora-subtle pt-3">
-                <div><i class="bi bi-arrow-repeat text-lumora-champagne-dark me-1"></i>Instant Enrollment &bull; Access Courses Immediately</div>
+                <div><i class="bi bi-envelope-check text-lumora-champagne-dark me-1"></i>Email OTP Verified &bull; Access Courses Immediately</div>
               </div>
             </div>
           </div>
@@ -227,38 +249,338 @@
     </div>
   </main>
 
+  <!-- Payment Email OTP Verification Modal -->
+  <div class="modal fade" id="paymentOtpModal" tabindex="-1" aria-labelledby="paymentOtpModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-lumora-subtle shadow-lg">
+        <div class="modal-header border-bottom border-lumora-subtle">
+          <h5 class="modal-title fw-bold text-lumora-midnight font-heading" id="paymentOtpModalLabel">
+            <i class="bi bi-shield-lock-fill text-lumora-champagne-dark me-2"></i>Verify Your Payment
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            Enter the 6-digit verification code we sent to
+            <strong class="text-lumora-midnight" id="otpTargetEmailDisplay"></strong>.
+          </p>
+
+          <div class="mb-3">
+            <label for="otpCodeInput" class="form-label small fw-semibold text-lumora-midnight">Verification Code (OTP)</label>
+            <input type="text"
+                   id="otpCodeInput"
+                   class="form-control form-control-lg text-center fw-bold font-monospace"
+                   style="letter-spacing: 0.45em; font-size: 1.5rem;"
+                   inputmode="numeric"
+                   autocomplete="one-time-code"
+                   maxlength="6"
+                   placeholder="000000" />
+            <div class="form-text small text-center">Code expires in 5 minutes.</div>
+          </div>
+
+          <div id="otpModalFeedback" class="alert small py-2 mb-3 d-none" role="alert"></div>
+
+          <button type="button" id="verifyOtpBtn" class="btn btn-cta w-100 py-2 mb-3">
+            <i class="bi bi-check-circle-fill me-2"></i><span id="verifyOtpBtnText">Verify &amp; Complete Enrollment</span>
+          </button>
+
+          <div class="d-flex justify-content-between align-items-center small text-muted pt-2 border-top border-lumora-subtle">
+            <span>Didn't receive the code?</span>
+            <button type="button" id="resendOtpBtn" class="btn btn-link btn-sm p-0 fw-semibold text-lumora-champagne-dark text-decoration-none">
+              Resend Code
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 @section Scripts {
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       const applyBtn = document.getElementById('applyCouponBtn');
       const promoInput = document.getElementById('promoCodeVisible');
       const hiddenCoupon = document.getElementById('hiddenCouponInput');
+      const hiddenOtp = document.getElementById('hiddenOtpInput');
       const feedback = document.getElementById('couponFeedback');
       const discountRow = document.getElementById('promoDiscountRow');
       const appliedBadge = document.getElementById('appliedCouponBadge');
       const discountAmountEl = document.getElementById('promoDiscountAmount');
       const totalDueEl = document.getElementById('totalDueDisplay');
       const btnTextEl = document.getElementById('completeOrderBtnText');
+      const completeOrderBtn = document.getElementById('completeOrderBtn');
+      const emailInput = document.getElementById('verificationEmail');
+      const checkoutEmailFeedback = document.getElementById('checkoutEmailFeedback');
       const tokenInput = document.querySelector('#checkoutProcessForm input[name="__RequestVerificationToken"]');
-
       const checkoutForm = document.getElementById('checkoutProcessForm');
+
+      // OTP Modal elements
+      const otpModalEl = document.getElementById('paymentOtpModal');
+      const otpTargetEmailDisplay = document.getElementById('otpTargetEmailDisplay');
+      const otpCodeInput = document.getElementById('otpCodeInput');
+      const otpModalFeedback = document.getElementById('otpModalFeedback');
+      const verifyOtpBtn = document.getElementById('verifyOtpBtn');
+      const verifyOtpBtnText = document.getElementById('verifyOtpBtnText');
+      const resendOtpBtn = document.getElementById('resendOtpBtn');
+
+      let resendTimerId = null;
+      const baseTotal = '@subTotal.ToString("0.00", CultureInfo.InvariantCulture)';
+
+      function showCheckoutError(message) {
+        if (!checkoutEmailFeedback) return;
+        checkoutEmailFeedback.textContent = message;
+        checkoutEmailFeedback.classList.remove('d-none');
+      }
+
+      function clearCheckoutError() {
+        if (!checkoutEmailFeedback) return;
+        checkoutEmailFeedback.textContent = '';
+        checkoutEmailFeedback.classList.add('d-none');
+      }
+
+      function showOtpModalMessage(message, type) {
+        if (!otpModalFeedback) return;
+        otpModalFeedback.classList.remove('d-none', 'alert-danger', 'alert-success', 'alert-info');
+        otpModalFeedback.classList.add(type === 'success' ? 'alert-success' : type === 'info' ? 'alert-info' : 'alert-danger');
+        otpModalFeedback.textContent = message;
+      }
+
+      function clearOtpModalMessage() {
+        if (!otpModalFeedback) return;
+        otpModalFeedback.textContent = '';
+        otpModalFeedback.classList.add('d-none');
+      }
+
+      function startResendCooldown(seconds) {
+        if (!resendOtpBtn) return;
+        if (resendTimerId) {
+          clearInterval(resendTimerId);
+          resendTimerId = null;
+        }
+
+        let remaining = Number(seconds) || 0;
+        if (remaining <= 0) {
+          resendOtpBtn.disabled = false;
+          resendOtpBtn.textContent = 'Resend Code';
+          return;
+        }
+
+        resendOtpBtn.disabled = true;
+        resendOtpBtn.textContent = `Resend in ${remaining}s`;
+
+        resendTimerId = setInterval(function () {
+          remaining -= 1;
+          if (remaining <= 0) {
+            clearInterval(resendTimerId);
+            resendTimerId = null;
+            resendOtpBtn.disabled = false;
+            resendOtpBtn.textContent = 'Resend Code';
+          } else {
+            resendOtpBtn.textContent = `Resend in ${remaining}s`;
+          }
+        }, 1000);
+      }
+
+      function openOtpModal(email, infoMessage, cooldownSeconds) {
+        if (!otpModalEl) return;
+        if (otpTargetEmailDisplay) otpTargetEmailDisplay.textContent = email;
+        if (otpCodeInput) otpCodeInput.value = '';
+        if (infoMessage) {
+          showOtpModalMessage(infoMessage, 'info');
+        } else {
+          clearOtpModalMessage();
+        }
+        startResendCooldown(cooldownSeconds);
+        const modal = bootstrap.Modal.getOrCreateInstance(otpModalEl);
+        modal.show();
+      }
+
+      if (otpModalEl) {
+        otpModalEl.addEventListener('shown.bs.modal', function () {
+          if (otpCodeInput) otpCodeInput.focus();
+        });
+      }
+
+      async function requestPaymentOtp(fromResend) {
+        clearCheckoutError();
+        if (promoInput && hiddenCoupon) {
+          hiddenCoupon.value = promoInput.value.trim();
+        }
+
+        const emailVal = emailInput ? emailInput.value.trim() : '';
+        const formData = new FormData();
+        formData.append('email', emailVal);
+        formData.append('couponCode', hiddenCoupon ? hiddenCoupon.value : '');
+        if (tokenInput) {
+          formData.append('__RequestVerificationToken', tokenInput.value);
+        }
+
+        const originalBtnText = btnTextEl ? btnTextEl.textContent : '';
+        if (fromResend && resendOtpBtn) {
+          resendOtpBtn.disabled = true;
+          resendOtpBtn.textContent = 'Sending...';
+        } else if (completeOrderBtn) {
+          completeOrderBtn.disabled = true;
+          if (btnTextEl) btnTextEl.textContent = 'Sending verification code...';
+        }
+
+        try {
+          const resp = await fetch('@Url.Action("SendPaymentOtp", "Checkout")', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+          });
+
+          if (!resp.ok) {
+            const msg = 'Unable to send verification code right now. Please try again.';
+            if (fromResend) showOtpModalMessage(msg, 'danger');
+            else showCheckoutError(msg);
+            return;
+          }
+
+          const data = await resp.json();
+          if (data.success) {
+            if (fromResend) {
+              if (otpCodeInput) {
+                otpCodeInput.value = '';
+                otpCodeInput.focus();
+              }
+              showOtpModalMessage(data.message || 'A new verification code has been sent.', 'success');
+              startResendCooldown(data.cooldownSeconds || 30);
+            } else {
+              openOtpModal(data.email || emailVal, data.message, data.cooldownSeconds || 30);
+            }
+          } else if (data.retryAfterSeconds && !fromResend) {
+            // A valid code was just sent to this email — reopen the modal so the user can enter it.
+            openOtpModal(emailVal, data.message, data.retryAfterSeconds);
+          } else {
+            const msg = data.message || 'Failed to send verification code.';
+            if (fromResend) {
+              showOtpModalMessage(msg, 'danger');
+              if (data.retryAfterSeconds) {
+                startResendCooldown(data.retryAfterSeconds);
+              } else if (resendOtpBtn) {
+                resendOtpBtn.disabled = false;
+                resendOtpBtn.textContent = 'Resend Code';
+              }
+            } else {
+              showCheckoutError(msg);
+            }
+          }
+        } catch (err) {
+          console.error(err);
+          const msg = 'Network error while sending the verification code. Please try again.';
+          if (fromResend) {
+            showOtpModalMessage(msg, 'danger');
+            if (resendOtpBtn) {
+              resendOtpBtn.disabled = false;
+              resendOtpBtn.textContent = 'Resend Code';
+            }
+          } else {
+            showCheckoutError(msg);
+          }
+        } finally {
+          if (!fromResend && completeOrderBtn) {
+            completeOrderBtn.disabled = false;
+            if (btnTextEl && originalBtnText) btnTextEl.textContent = originalBtnText;
+          }
+        }
+      }
+
+      async function verifyOtpAndCompleteCheckout() {
+        if (!checkoutForm || !otpCodeInput || !hiddenOtp) return;
+
+        const code = otpCodeInput.value.replace(/\D/g, '').trim();
+        otpCodeInput.value = code;
+
+        if (code.length !== 6) {
+          showOtpModalMessage('Please enter the 6-digit verification code from your email.', 'danger');
+          otpCodeInput.focus();
+          return;
+        }
+
+        clearOtpModalMessage();
+        hiddenOtp.value = code;
+        if (promoInput && hiddenCoupon) {
+          hiddenCoupon.value = promoInput.value.trim();
+        }
+
+        if (verifyOtpBtn) verifyOtpBtn.disabled = true;
+        if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verifying & Processing...';
+
+        try {
+          const formData = new FormData(checkoutForm);
+          const resp = await fetch(checkoutForm.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+          });
+
+          if (!resp.ok) {
+            showOtpModalMessage('Unable to complete payment right now. Please try again.', 'danger');
+            return;
+          }
+
+          const data = await resp.json();
+          if (data.success && data.redirectUrl) {
+            showOtpModalMessage('Verification succeeded! Redirecting to confirmation...', 'success');
+            window.location.href = data.redirectUrl;
+            return;
+          }
+
+          showOtpModalMessage(data.message || 'Invalid verification code. Please try again.', 'danger');
+          if (data.requireNewOtp) {
+            otpCodeInput.value = '';
+          }
+          otpCodeInput.focus();
+        } catch (err) {
+          console.error(err);
+          showOtpModalMessage('Network error while verifying code. Please try again.', 'danger');
+        } finally {
+          if (verifyOtpBtn) verifyOtpBtn.disabled = false;
+          if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verify & Complete Enrollment';
+        }
+      }
+
       if (checkoutForm && promoInput && hiddenCoupon) {
         promoInput.addEventListener('input', function () {
           if (!this.value.trim()) {
             hiddenCoupon.value = '';
             if (discountRow) discountRow.classList.add('d-none');
-            const baseTotal = '@subTotal.ToString("0.00", CultureInfo.InvariantCulture)';
             if (totalDueEl) totalDueEl.textContent = `$${baseTotal} USD`;
             if (btnTextEl) btnTextEl.textContent = `Complete Test Enrollment ($${baseTotal})`;
           }
         });
-        checkoutForm.addEventListener('submit', function () {
-          const visibleVal = promoInput.value.trim();
-          if (visibleVal) {
-            hiddenCoupon.value = visibleVal;
-          } else {
-            hiddenCoupon.value = '';
+
+        checkoutForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          if (!checkoutForm.reportValidity()) {
+            return;
           }
+          requestPaymentOtp(false);
+        });
+      }
+
+      if (otpCodeInput) {
+        otpCodeInput.addEventListener('input', function () {
+          this.value = this.value.replace(/\D/g, '').slice(0, 6);
+        });
+
+        otpCodeInput.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            verifyOtpAndCompleteCheckout();
+          }
+        });
+      }
+
+      if (verifyOtpBtn) {
+        verifyOtpBtn.addEventListener('click', verifyOtpAndCompleteCheckout);
+      }
+
+      if (resendOtpBtn) {
+        resendOtpBtn.addEventListener('click', function () {
+          requestPaymentOtp(true);
         });
       }
 
@@ -297,7 +619,6 @@
             } else {
               if (hiddenCoupon) hiddenCoupon.value = '';
               if (discountRow) discountRow.classList.add('d-none');
-              const baseTotal = '@subTotal.ToString("0.00", CultureInfo.InvariantCulture)';
               if (totalDueEl) totalDueEl.textContent = `$${baseTotal} USD`;
               if (btnTextEl) btnTextEl.textContent = `Complete Test Enrollment ($${baseTotal})`;
             }
