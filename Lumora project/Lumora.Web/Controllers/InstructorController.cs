@@ -20,19 +20,25 @@ namespace Lumora.Controllers
         private readonly ICourseBuilderService _courseBuilderService;
         private readonly IMediaQuizService _mediaQuizService;
         private readonly IEngagementService _engagementService;
+        private readonly IEmailService _emailService;
+        private readonly ILogger<InstructorController> _logger;
 
         public InstructorController(
             IUnitOfWork unitOfWork,
             IDashboardService dashboard,
             ICourseBuilderService courseBuilderService,
             IMediaQuizService mediaQuizService,
-            IEngagementService engagementService)
+            IEngagementService engagementService,
+            IEmailService emailService,
+            ILogger<InstructorController> logger)
         {
             _unitOfWork = unitOfWork;
             _dashboard = dashboard;
             _courseBuilderService = courseBuilderService;
             _mediaQuizService = mediaQuizService;
             _engagementService = engagementService;
+            _emailService = emailService;
+            _logger = logger;
         }
 
         private async Task<string?> GetCurrentInstructorIdAsync()
@@ -335,6 +341,33 @@ namespace Lumora.Controllers
             {
                 await _courseBuilderService.SubmitForReviewAsync(CourseId, instructorId);
                 TempData["Success"] = "Course submitted for admin review.";
+
+                // Notify administrators that a new course is awaiting approval
+                try
+                {
+                    var course = await _unitOfWork.Courses.GetByIdAsync(CourseId);
+                    var instructor = await _unitOfWork.Instructors.GetByIdAsync(instructorId);
+                    var admins = await _unitOfWork.Admins.GetAllAsync();
+                    var reviewUrl = Url.Action("Index", "AdminCourseApprovals", new { selectedCourseId = CourseId }, Request.Scheme)
+                        ?? $"{Request.Scheme}://{Request.Host}/AdminCourseApprovals";
+
+                    if (course != null)
+                    {
+                        foreach (var admin in admins.Where(a => !string.IsNullOrWhiteSpace(a.Email)))
+                        {
+                            await _emailService.SendCoursePendingApprovalEmailAsync(
+                                toEmail: admin.Email,
+                                adminName: admin.FullName,
+                                instructorName: instructor?.FullName ?? User.GetFullName(),
+                                courseTitle: course.Title,
+                                reviewUrl: reviewUrl);
+                        }
+                    }
+                }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "Course {CourseId} submitted for review, but sending admin notification email failed.", CourseId);
+                }
             }
             catch (Exception ex)
             {

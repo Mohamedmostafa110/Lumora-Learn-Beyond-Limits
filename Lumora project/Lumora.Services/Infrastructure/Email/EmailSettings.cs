@@ -11,5 +11,6 @@ namespace Lumora.Infrastructure.Email
         public string ApiKey { get; set; } = string.Empty;
         public string FromEmail { get; set; } = string.Empty;
         public string FromName { get; set; } = "Lumora Learning Platform";
+        public string AppBaseUrl { get; set; } = "http://localhost:5000";
     }
 }

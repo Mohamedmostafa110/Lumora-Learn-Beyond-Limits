@@ -51,5 +51,50 @@ namespace Lumora.Services.Interfaces
             int courseCount,
             int expiryMinutes = 5,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies a student after successfully enrolling in one or more courses.
+        /// </summary>
+        Task<bool> SendCourseEnrolledEmailAsync(
+            string toEmail,
+            string studentName,
+            IReadOnlyList<string> courseTitles,
+            string viewCourseUrl,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies a student when a course is completed and their certificate is ready.
+        /// </summary>
+        Task<bool> SendCertificateIssuedEmailAsync(
+            string toEmail,
+            string studentName,
+            string courseTitle,
+            string verificationId,
+            string certificateUrl,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies an administrator that an instructor submitted a course for review.
+        /// </summary>
+        Task<bool> SendCoursePendingApprovalEmailAsync(
+            string toEmail,
+            string adminName,
+            string instructorName,
+            string courseTitle,
+            string reviewUrl,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies an instructor when an administrator approves, requests changes, or rejects a course.
+        /// </summary>
+        Task<bool> SendCourseReviewDecisionEmailAsync(
+            string toEmail,
+            string instructorName,
+            string courseTitle,
+            bool isApproved,
+            bool changesRequested,
+            string? feedback,
+            string actionUrl,
+            CancellationToken cancellationToken = default);
     }
 }

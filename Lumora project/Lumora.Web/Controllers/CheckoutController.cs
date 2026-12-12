@@ -280,6 +280,31 @@ namespace Lumora.Controllers
                 HttpContext.Session.ClearCart();
                 HttpContext.Session.ClearPaymentOtpChallenge();
 
+                // Notify student by email with a direct View Course link (never fail checkout if email fails)
+                try
+                {
+                    var recipientEmail = !string.IsNullOrWhiteSpace(request.VerificationEmail)
+                        ? request.VerificationEmail.Trim()
+                        : student.Email;
+
+                    if (!string.IsNullOrWhiteSpace(recipientEmail))
+                    {
+                        var viewCourseUrl = request.CourseIds.Count == 1
+                            ? Url.Action("ContinueLecture", "Student", new { courseId = request.CourseIds[0] }, Request.Scheme)
+                            : Url.Action("MyCourses", "Student", null, Request.Scheme);
+
+                        await _emailService.SendCourseEnrolledEmailAsync(
+                            toEmail: recipientEmail,
+                            studentName: student.FullName,
+                            courseTitles: summary.CourseTitles,
+                            viewCourseUrl: viewCourseUrl ?? $"{Request.Scheme}://{Request.Host}/Student/MyCourses");
+                    }
+                }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "Enrollment succeeded for order {OrderId}, but sending enrollment notification email failed.", summary.OrderId);
+                }
+
                 var redirectUrl = Url.Action(nameof(Confirmation), new { orderId = summary.OrderId });
                 if (isAjax)
                     return Json(new { success = true, redirectUrl });

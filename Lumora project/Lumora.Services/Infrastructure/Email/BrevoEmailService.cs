@@ -165,6 +165,151 @@ namespace Lumora.Infrastructure.Email
                 cancellationToken);
         }
 
+        public Task<bool> SendCourseEnrolledEmailAsync(
+            string toEmail,
+            string studentName,
+            IReadOnlyList<string> courseTitles,
+            string viewCourseUrl,
+            CancellationToken cancellationToken = default)
+        {
+            var isSingle = courseTitles.Count == 1;
+            var coursesSummary = courseTitles.Count > 0
+                ? string.Join(", ", courseTitles)
+                : "your new Lumora course";
+
+            var intro = isSingle
+                ? $"Congratulations! You are now officially enrolled in \"{coursesSummary}\". Click the button below to jump straight into your lessons:"
+                : $"Congratulations! You are now officially enrolled in {courseTitles.Count} courses ({coursesSummary}). Click the button below to view your courses and start learning:";
+
+            var subject = isSingle
+                ? $"Enrollment confirmed: {coursesSummary}"
+                : $"Enrollment confirmed for {courseTitles.Count} Lumora courses";
+
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: "Enrollment Confirmed — LUMORA",
+                heading: "You're Enrolled!",
+                recipientName: studentName,
+                introText: intro,
+                actionLabel: isSingle ? "View Course" : "View My Courses",
+                actionUrl: viewCourseUrl,
+                expiryNote: "You have immediate lifetime access to all course lectures, quizzes, and resources.",
+                footerNote: "Happy learning! — The LUMORA Team");
+
+            return SendEmailAsync(toEmail, subject, htmlBody, studentName, cancellationToken);
+        }
+
+        public Task<bool> SendCertificateIssuedEmailAsync(
+            string toEmail,
+            string studentName,
+            string courseTitle,
+            string verificationId,
+            string certificateUrl,
+            CancellationToken cancellationToken = default)
+        {
+            var safeVerificationId = WebUtility.HtmlEncode(verificationId);
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: "Your Lumora Certificate Is Ready",
+                heading: "Congratulations! Your Certificate Is Ready",
+                recipientName: studentName,
+                introText: $"You have successfully completed \"{courseTitle}\" on LUMORA! Your official verifiable certificate has been issued and is ready to claim and download.",
+                actionLabel: "Claim Your Certificate",
+                actionUrl: certificateUrl,
+                expiryNote: $"Official Verification Code: <strong>{safeVerificationId}</strong> — anyone can verify your credential on LUMORA anytime.",
+                footerNote: "We're proud of your achievement! — The LUMORA Certification Board");
+
+            return SendEmailAsync(
+                toEmail,
+                $"Your certificate for \"{courseTitle}\" is ready!",
+                htmlBody,
+                studentName,
+                cancellationToken);
+        }
+
+        public Task<bool> SendCoursePendingApprovalEmailAsync(
+            string toEmail,
+            string adminName,
+            string instructorName,
+            string courseTitle,
+            string reviewUrl,
+            CancellationToken cancellationToken = default)
+        {
+            var safeInstructor = string.IsNullOrWhiteSpace(instructorName) ? "An instructor" : instructorName.Trim();
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: "New Course Pending Approval — LUMORA",
+                heading: "Course Awaiting Admin Review",
+                recipientName: adminName,
+                introText: $"{safeInstructor} has submitted the course \"{courseTitle}\" for admin review and catalog publication. Click below to inspect the curriculum and record your decision:",
+                actionLabel: "Review Pending Course",
+                actionUrl: reviewUrl,
+                expiryNote: "This course will remain hidden from the public catalog until an administrator approves it.",
+                footerNote: "LUMORA Admin Governance Notification");
+
+            return SendEmailAsync(
+                toEmail,
+                $"Action required: \"{courseTitle}\" is waiting for approval",
+                htmlBody,
+                adminName,
+                cancellationToken);
+        }
+
+        public Task<bool> SendCourseReviewDecisionEmailAsync(
+            string toEmail,
+            string instructorName,
+            string courseTitle,
+            bool isApproved,
+            bool changesRequested,
+            string? feedback,
+            string actionUrl,
+            CancellationToken cancellationToken = default)
+        {
+            string heading;
+            string subject;
+            string intro;
+            string actionLabel;
+            string note;
+
+            if (isApproved)
+            {
+                heading = "Your Course Has Been Approved!";
+                subject = $"Approved & Published: \"{courseTitle}\"";
+                intro = $"Great news! An administrator has reviewed and approved your course \"{courseTitle}\". It is now live and visible to students in the public catalog.";
+                actionLabel = "View Course in Catalog";
+                note = "Students can now discover, enroll in, and review your course immediately.";
+            }
+            else if (changesRequested)
+            {
+                heading = "Changes Requested for Your Course";
+                subject = $"Changes requested: \"{courseTitle}\"";
+                intro = $"An administrator reviewed your course \"{courseTitle}\" and returned it to Draft so you can apply a few updates before resubmitting.";
+                actionLabel = "Open Course Builder";
+                note = string.IsNullOrWhiteSpace(feedback)
+                    ? "Please review your course details and curriculum, then submit it for review again."
+                    : $"Reviewer notes: <strong>{WebUtility.HtmlEncode(feedback.Trim())}</strong>";
+            }
+            else
+            {
+                heading = "Course Submission Update";
+                subject = $"Course submission rejected: \"{courseTitle}\"";
+                intro = $"An administrator has reviewed your submission for \"{courseTitle}\" and was unable to approve it at this time.";
+                actionLabel = "View in Course Builder";
+                note = string.IsNullOrWhiteSpace(feedback)
+                    ? "Please contact the governance team if you have questions about this decision."
+                    : $"Reason & feedback: <strong>{WebUtility.HtmlEncode(feedback.Trim())}</strong>";
+            }
+
+            var htmlBody = BuildBrandedActionEmailHtml(
+                pageTitle: heading,
+                heading: heading,
+                recipientName: instructorName,
+                introText: intro,
+                actionLabel: actionLabel,
+                actionUrl: actionUrl,
+                expiryNote: note,
+                footerNote: "LUMORA Faculty Notification");
+
+            return SendEmailAsync(toEmail, subject, htmlBody, instructorName, cancellationToken);
+        }
+
         private static string BuildPaymentOtpEmailHtml(
             string recipientName,
             string otpCode,

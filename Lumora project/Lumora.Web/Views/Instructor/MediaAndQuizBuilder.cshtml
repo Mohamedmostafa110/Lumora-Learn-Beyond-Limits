@@ -10,7 +10,6 @@
     var lessons = sections.SelectMany(s => s.Lessons).ToList();
     var quizzes = sections.SelectMany(s => s.Quizzes).ToList();
     var mediaAssets = lessons.SelectMany(l => l.MediaAssets).ToList();
-    var totalMediaBytes = mediaAssets.Sum(m => m.SizeBytes ?? 0);
     var quizzesBySection = sections.ToDictionary(
         s => s.SectionId,
         s => s.Quizzes.Select(q => new { id = q.QuizId, title = q.Title }).ToList());
@@ -160,23 +159,6 @@
 
                                 <div id="uploadErrorBox" class="alert alert-danger small d-none mb-3"></div>
                             </form>
-
-                            <!-- Uploaded Asset Telemetry Box -->
-                            <div class="p-3 bg-lumora-ivory rounded-3 border-lumora-subtle mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="bi bi-cpu text-lumora-champagne-dark fs-5"></i>
-                                        <strong class="small text-lumora-midnight">Storage Pipeline Telemetry:</strong>
-                                    </div>
-                                    <span class="badge badge-gold">@(mediaAssets.Any() ? "STORED" : "AWAITING UPLOAD")</span>
-                                </div>
-                                <div class="row g-2 small text-muted">
-                                    <div class="col-6">Assets: <strong class="text-dark">@mediaAssets.Count</strong></div>
-                                    <div class="col-6">Total Size: <strong class="text-dark">@FormatSize(totalMediaBytes)</strong></div>
-                                    <div class="col-6">Provider: <strong class="text-dark">Cloudinary CDN</strong></div>
-                                    <div class="col-6">DRM Protection: <strong class="text-dark">AES-128 Tokenized</strong></div>
-                                </div>
-                            </div>
 
                             <!-- Uploaded Assets List -->
                             <div class="d-flex justify-content-between align-items-center mb-2">

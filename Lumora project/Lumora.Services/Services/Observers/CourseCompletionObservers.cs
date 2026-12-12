@@ -1,7 +1,10 @@
 
+using Lumora.Infrastructure.Email;
 using Lumora.Models;
 using Lumora.Models.Enums;
 using Lumora.Repositories.Interfaces;
+using Lumora.Services.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Lumora.Services.Observers
 {
@@ -13,13 +16,19 @@ namespace Lumora.Services.Observers
     public class CertificateGenerationObserver : ICourseCompletionObserver
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IEmailService _emailService;
+        private readonly EmailSettings _emailSettings;
         private readonly ILogger<CertificateGenerationObserver> _logger;
 
         public CertificateGenerationObserver(
             IUnitOfWork unitOfWork,
+            IEmailService emailService,
+            IOptions<EmailSettings> emailOptions,
             ILogger<CertificateGenerationObserver> logger)
         {
             _unitOfWork = unitOfWork;
+            _emailService = emailService;
+            _emailSettings = emailOptions.Value;
             _logger = logger;
         }
 
@@ -120,6 +129,31 @@ namespace Lumora.Services.Observers
             _logger.LogInformation(
                 "Certificate successfully created: {VerificationId}",
                 verificationId);
+
+            // Notify student that their certificate is ready to claim
+            try
+            {
+                var student = await _unitOfWork.Students.GetByIdAsync(studentId);
+                if (student != null && !string.IsNullOrWhiteSpace(student.Email))
+                {
+                    var baseUrl = string.IsNullOrWhiteSpace(_emailSettings.AppBaseUrl)
+                        ? "http://localhost:5000"
+                        : _emailSettings.AppBaseUrl.TrimEnd('/');
+
+                    var certificateUrl = $"{baseUrl}/Student/CertificateDetails/{certificate.CertificateId}";
+
+                    await _emailService.SendCertificateIssuedEmailAsync(
+                        toEmail: student.Email,
+                        studentName: student.FullName,
+                        courseTitle: course.Title,
+                        verificationId: verificationId,
+                        certificateUrl: certificateUrl);
+                }
+            }
+            catch (Exception emailEx)
+            {
+                _logger.LogWarning(emailEx, "Certificate {VerificationId} issued, but sending notification email failed.", verificationId);
+            }
         }
     }
 }
